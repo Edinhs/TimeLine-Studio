@@ -1,0 +1,17 @@
+command: ['npm', 'start']
+env:
+  - name: NODE_ENV
+    value: production
+  - name: ARGUS_AUTH_MODE
+    value: databricks
+  - name: ARGUS_UPLOAD_VOLUME
+    valueFrom: SET_VOLUME_RESOURCE_KEY
+  - name: ARGUS_ADMIN_GROUP
+    value: SET_ADMIN_GROUP
+  - name: ARGUS_C3_GROUP
+    value: SET_C3_GROUP
+  - name: ARGUS_APP_ORIGIN
+    value: https://YOUR-APP.azuredatabricksapps.com
+  - name: ARGUS_LAKEBASE_ENDPOINT
+    valueFrom: SET_LAKEBASE_RESOURCE_KEY
+# Databricks injects the workspace identity and credentials via managed resources.

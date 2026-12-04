@@ -1,0 +1,43 @@
+/* Scoped to About: reuse the approved Stellantis shell, fonts and controls. */
+.about-page { display: grid; gap: 24px; max-width: 1320px; margin-inline: auto; min-width: 0; color: var(--ink, #182d51); font-family: 'Instrument Sans', sans-serif; }
+.about-page :is(h1, h2, h3) { font-family: Outfit, 'Instrument Sans', sans-serif; }
+.about-page p { color: var(--muted, #586b85); font-size: 14px; line-height: 1.75; margin: 10px 0; }
+.about-page h2 { margin: 0 0 10px; font-size: 22px; }
+.about-page h3 { margin: 0 0 6px; font-size: 17px; color: var(--ink, #182d51); }
+.about-hero { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 32px; padding: 30px; border: 1px solid #dbe6f3; border-radius: var(--radius-card, 12px); background: #edf3fa; }
+.about-hero .eyebrow { color: #4b6485; font-size: 10px; font-weight: 600; letter-spacing: 1.7px; }
+.about-hero h1 { font-size: clamp(28px, 3vw, 38px); margin: 12px 0 16px; font-weight: 500; }
+.about-hero .about-lead { color: #254675; font-size: 19px; font-weight: 500; line-height: 1.5; }
+.about-hero .secondary-button { margin-top: 12px; }
+.about-origin { padding: 24px; background: var(--surface, #fff); border: 1px solid var(--line, #dce4ef); border-radius: var(--radius-card, 12px); }
+.about-origin > svg { color: var(--navy, #17357c); margin-bottom: 16px; }
+.about-origin h2 { font-size: 20px; }
+.about-author { display: grid; gap: 5px; border-top: 1px solid var(--line, #dce4ef); margin-top: 20px; padding-top: 16px; }
+.about-author span { font-size: 12px; color: var(--muted, #586b85); }
+.about-author strong { font-size: 14px; line-height: 1.6; font-weight: 500; }
+.about-page .section-heading { margin-bottom: 16px; }
+.about-shortcut-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.about-shortcut { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; min-height: 102px; padding: 18px; border: 1px solid var(--line, #dce4ef); border-radius: var(--radius-card, 12px); background: #fff; color: #254675; box-shadow: var(--shadow-card, 0 2px 5px #1b355205); cursor: pointer; }
+.about-shortcut > span:nth-child(2) { flex: 1; min-width: 0; }
+.about-shortcut > svg { flex-shrink: 0; }
+.about-shortcut strong { display: block; font-size: 14px; line-height: 1.5; }
+.about-shortcut small { display: block; margin-top: 4px; color: var(--muted, #586b85); font-size: 12px; line-height: 1.6; }
+.about-shortcut-icon, .about-section-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 38px; height: 38px; border-radius: 10px; color: #315aa0; background: #edf3fd; }
+.about-shortcut:hover { border-color: #a9bfdf; background: #fcfdff; }
+.about-shortcut:active { background: #edf3fa; }
+.about-page button:focus-visible { outline: 3px solid #4473c7; outline-offset: 3px; }
+.about-guide ol { padding: 0 0 0 30px; margin: 0; }
+.about-guide li { padding: 18px 0 18px 12px; border-bottom: 1px solid var(--line, #dce4ef); }
+.about-guide li:first-child { padding-top: 0; }
+.about-guide li:last-child { border-bottom: 0; padding-bottom: 0; }
+.about-guide li::marker { font-family: Outfit, sans-serif; color: #315aa0; font-size: 20px; font-weight: 500; }
+.about-page .about-note { padding: 12px 16px; border-left: 3px solid #8faad5; background: #f3f7fd; border-radius: 0 8px 8px 0; font-size: 13px; }
+.about-help-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.about-section-icon { margin-bottom: 16px; }
+.about-limits .section-heading > svg { flex-shrink: 0; color: #315aa0; }
+.about-page .about-environment { color: #254675; background: #edf3fa; border: 1px solid #dbe6f3; border-radius: 9px; padding: 12px 16px; }
+.about-limits .secondary-button { margin-top: 8px; }
+@media (max-width: 1000px) { .about-shortcut-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .about-hero { gap: 20px; padding: 24px; } }
+@media (max-width: 760px) { .about-hero, .about-help-grid { grid-template-columns: minmax(0, 1fr); } .about-page { gap: 20px; } .about-origin { padding: 20px; } }
+@media (max-width: 480px) { .about-shortcut-grid { grid-template-columns: minmax(0, 1fr); } .about-hero { padding: 20px 16px; } .about-hero .about-lead { font-size: 17px; } .about-shortcut { min-height: 88px; padding: 16px; } .about-guide ol { padding-left: 24px; } .about-guide li { padding-left: 6px; } }
+@media (forced-colors: active) { .about-shortcut, .about-origin, .about-page .about-environment { border-color: CanvasText; } .about-page button:focus-visible { outline-color: Highlight; } }

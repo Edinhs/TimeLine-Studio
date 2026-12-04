@@ -1,0 +1,16 @@
+import { expect, it } from 'vitest';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { demoSeed } from '../fixtures/demo-seed';
+import { validateDocument } from '../../server/domain';
+import { SqliteStore } from '../../server/store';
+import { readConfig } from '../../server/config';
+import { proposalFor } from '../../server/assistant';
+it('rejeita identificador compartilhado por evento e atividade',()=>{const plan=demoSeed().plans[0];plan.document.activities[0].id='SHRM';expect(()=>validateDocument(plan.document,plan.sopDate)).toThrow('identificadores distintos');});
+it('rejeita ciclos e referências ausentes em âncoras',()=>{const plan=demoSeed().plans[0];plan.document.events[0].when={kind:'event',eventId:'SHRM',weeks:0};plan.document.events[1].when={kind:'event',eventId:'PM',weeks:0};expect(()=>validateDocument(plan.document,plan.sopDate)).toThrow('ciclo');plan.document.events[1].when={kind:'event',eventId:'missing',weeks:0};expect(()=>validateDocument(plan.document,plan.sopDate)).toThrow('ausente');});
+it('rejeita cor com injeção de atributo na exportação',()=>{const plan=demoSeed().plans[0];plan.document.activities[0].markers=[{id:'x',label:'x',color:'red" onload="alert(1)'}];expect(()=>validateDocument(plan.document,plan.sopDate)).toThrow('Revise');});
+it('diff de proposta cobre remoções e mudanças da estrutura',()=>{const state=demoSeed(),plan=state.plans[0],document=structuredClone(plan.document);document.events=document.events.filter(e=>e.id!=='SOPM');document.events[0].label='PM novo';document.meta.axisMode='week';document.components[0].name='Nova raia';const proposal=proposalFor(state.users[0],plan,'Proposta',document,plan.sopDate,'Teste');expect(proposal.diff.some(d=>d.includes('SOPM: removido'))).toBe(true);expect(proposal.diff.some(d=>d.includes('Configuração'))).toBe(true);expect(proposal.diff.some(d=>d.includes('Componentes'))).toBe(true);});
+it('SQLite persiste atualização e auditoria após reabrir',async()=>{const dir=await mkdtemp(join(tmpdir(),'argus-persist-')),path=join(dir,'db.sqlite');try{let store=new SqliteStore(path,demoSeed());await store.transact(s=>{s.plans[0].name='Persistido';s.audit.push({id:'audit-test',actorId:'u-owner',action:'test',targetId:'plan-csuv',origin:'test',at:new Date().toISOString(),summary:'Persistido'});});await store.close();store=new SqliteStore(path);expect(await store.read(s=>s.plans[0].name)).toBe('Persistido');expect(await store.read(s=>s.audit[0].id)).toBe('audit-test');await store.close();}finally{await rm(dir,{recursive:true,force:true});}});
+it('falha transacional preserva plano e auditoria anteriores',async()=>{const store=new SqliteStore(':memory:',demoSeed());await expect(store.transact(s=>{s.plans[0].name='Não deve salvar';throw new Error('Falha');})).rejects.toThrow('Falha');expect(await store.read(s=>s.plans[0].name)).toBe('PDP C-SUV Global');await store.close();});
+it('produção sem configuração não inicia modo local',()=>{expect(()=>readConfig({NODE_ENV:'production'})).toThrow('não existe fallback');expect(()=>readConfig({NODE_ENV:'production',ARGUS_AUTH_MODE:'demo'})).toThrow('não existe fallback');});

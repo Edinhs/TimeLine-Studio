@@ -1,0 +1,21 @@
+import { mkdir, rename, writeFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildKnowledgeCorpus } from '../server/knowledge-ingest.js';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const sourceDir = resolve(root, process.env.ARGUS_KNOWLEDGE_SOURCE_DIR ?? '.data/sources');
+const indexPath = join(root, 'docs', 'knowledge', 'knowledge-index.json');
+const outputDir = join(root, '.data');
+const outputPath = join(outputDir, 'knowledge-corpus.json');
+const tempPath = `${outputPath}.tmp`;
+const useOcr = process.argv.includes('--ocr');
+const pythonPath = process.platform === 'win32' ? join(outputDir, 'ocr-venv', 'Scripts', 'python.exe') : join(outputDir, 'ocr-venv', 'bin', 'python');
+const corpus = await buildKnowledgeCorpus(sourceDir, indexPath, new Date().toISOString(), useOcr ? { pythonPath } : undefined);
+await mkdir(outputDir, { recursive: true });
+await writeFile(tempPath, JSON.stringify(corpus));
+await rename(tempPath, outputPath);
+console.log(`Corpus local: ${corpus.documents.length} arquivos, ${corpus.documents.filter(doc => doc.extractionStatus === 'duplicate').length} duplicados, ${corpus.chunks.length} trechos.`);
+console.log(`OCR local: ${corpus.chunks.filter(chunk => chunk.extractionMethod === 'pdf-ocr-local').length} trechos${useOcr ? ' (ativado)' : ' (desativado)'}.`);
+for (const document of corpus.documents) for (const warning of document.warnings) console.warn(`${document.source}: ${warning}`);
+console.log(`Gravado em ${outputPath} (ignorado pelo Git).`);

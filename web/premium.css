@@ -1,0 +1,168 @@
+/* Argus: restrained surfaces, readable density and consistent control states. */
+@font-face{font-family:'Instrument Sans';src:url('/assets/fonts/InstrumentSans-Regular.ttf') format('truetype');font-style:normal;font-weight:400 500;font-display:swap}
+@font-face{font-family:'Instrument Sans';src:url('/assets/fonts/InstrumentSans-Bold.ttf') format('truetype');font-style:normal;font-weight:600 800;font-display:swap}
+@font-face{font-family:'Instrument Sans';src:url('/assets/fonts/InstrumentSans-Italic.ttf') format('truetype');font-style:italic;font-weight:400 500;font-display:swap}
+@font-face{font-family:Outfit;src:url('/assets/fonts/Outfit-Regular.ttf') format('truetype');font-style:normal;font-weight:400 500;font-display:swap}
+@font-face{font-family:Outfit;src:url('/assets/fonts/Outfit-Bold.ttf') format('truetype');font-style:normal;font-weight:600 800;font-display:swap}
+
+:root{
+  font-family:'Instrument Sans','Segoe UI',sans-serif;
+  --navy:#17357c;--ink:#182d51;--blue:#2054b8;--muted:#586b85;
+  --line:#dce4ef;--surface:#fff;--field-border:#bac8db;
+  --radius-control:9px;--radius-card:12px;
+  --shadow-card:0 2px 5px #1b355205,0 8px 24px #1b355206;
+  --shadow-floating:0 8px 24px #172b4912,0 24px 64px #172b4914;
+}
+body{background:#f3f6fa;color:var(--ink);line-height:1.55;text-rendering:optimizeLegibility}
+::selection{background:#dce9ff;color:#132e62}
+h1,h2,h3{font-family:Outfit,'Instrument Sans',sans-serif;letter-spacing:-.025em;font-weight:600}
+h1{font-size:34px;line-height:1.16}h2{font-size:22px}h3{font-size:17px}
+strong{font-weight:600}small{line-height:1.5}
+:is(button,a,input,select,textarea,summary,[role=separator]):focus-visible{outline:3px solid #3064c7;outline-offset:3px}
+button,a,input,select,textarea{transition:background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease}
+button:disabled{opacity:.55}
+
+/* Controls keep their native semantics and keyboard behavior. */
+:is(.primary-button,.secondary-button,.danger-button,.small-button){border-radius:var(--radius-control);font-size:13px;line-height:1.35;font-weight:600;min-height:42px;padding:10px 16px}
+.primary-button{background:linear-gradient(180deg,#254b96,#173878);border:1px solid #173878;color:#fff;box-shadow:0 1px 2px #18325a18,inset 0 1px 0 #ffffff20}
+.primary-button:hover:not(:disabled){background:linear-gradient(180deg,#2d58a9,#1e428c);box-shadow:0 4px 12px #17387822}
+.primary-button:active:not(:disabled){background:#15316a;box-shadow:inset 0 2px 4px #091b3c26}
+.secondary-button{background:#fff;border-color:#bac8dc;color:#254675;box-shadow:0 1px 2px #18325a08}
+.secondary-button:hover:not(:disabled){background:#f3f7fd;border-color:#879ebf;box-shadow:0 2px 6px #18325a0d}
+.danger-button{background:#fff5f5;border-color:#ebc5ca;color:#a32339}
+.danger-button:hover:not(:disabled){background:#ffe9ec;border-color:#cd8e9a}
+.small-button,.primary-button.small,.secondary-button.small{min-height:34px;padding:7px 12px;font-size:12px}
+.small-button{background:#fff;border-color:#cfdaeb;color:#31558a}
+.small-button:hover:not(:disabled){background:#edf3fc;border-color:#99afd1}
+.icon-button{border-radius:8px;min-height:36px;min-width:36px}
+.circle-button{width:32px;height:32px;background:#fff;border-color:#d8e2ef}
+.text-link{font-size:12px;font-weight:500;line-height:1.5}
+.text-button{font-size:13px;font-weight:500;line-height:1.5}
+.text-button small{font-size:11px;font-weight:400;color:#60728b}
+
+input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not(.global-search input):not(.filter-search input),select,textarea{border:1px solid var(--field-border);border-radius:var(--radius-control);background-color:#fff;color:#243b5b;min-height:44px;padding:10px 12px;box-shadow:0 1px 2px #172b4905;line-height:1.45}
+input::placeholder,textarea::placeholder{color:#748198;opacity:1}
+:is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not(.global-search input):not(.filter-search input),select,textarea):hover:not(:disabled){border-color:#8d9fb9}
+:is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not(.global-search input):not(.filter-search input),select,textarea):focus{border-color:#4473c7;box-shadow:0 0 0 3px #3064c712}
+:is(input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=color]):not(.global-search input):not(.filter-search input),select,textarea):disabled{background-color:#f1f4f8;color:#69788f;cursor:not-allowed}
+select{appearance:none;cursor:pointer;padding-right:36px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23566c8d' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+select[multiple]{appearance:auto;background-image:none;padding-right:12px}
+.field select{padding-right:36px;font-weight:400}
+input[type=checkbox],input[type=radio]{width:18px;height:18px;accent-color:#2452a2}
+input[type=file]{font-size:13px;max-width:100%;color:var(--muted)}
+input[type=file]::file-selector-button{font:inherit;color:#254675;background:#f3f7fd;border:1px solid #bdcce0;border-radius:8px;padding:9px 12px;margin-right:12px;cursor:pointer}
+.field>span{font-size:12px;font-weight:600;color:#354c6a;line-height:1.5}
+.field>small{font-size:11px;color:#62738b;line-height:1.6}
+.form-grid{gap:18px}.choice-group{border-color:var(--line);border-radius:10px;background:#f8fafd}
+.choice-group>label{padding:3px 0;font-size:13px}
+
+/* Shell dimensions and sidebar interactions remain unchanged. */
+.masthead{background:#fffffffa;border-bottom-color:#e2e8f0;box-shadow:0 1px 8px #17325204}
+.global-search{height:40px;border-radius:10px;background:#f5f7fb;border-color:#e0e7f0}
+.global-search:focus-within{border-color:#7194ce;box-shadow:0 0 0 3px #3064c710}
+.global-search>input{font-size:13px!important;outline:none}
+.global-search>input:not([type]):not([type=file]):not([type=color]){min-height:0;height:100%;padding:0;box-shadow:none;outline:none}
+.filter-search{border-radius:9px}
+.profile-name{font-size:12px;color:#334965}.profile-name small{font-size:11px;color:#677b94}
+.avatar{background:#1f3e80;box-shadow:inset 0 0 0 1px #ffffff20}
+.search-results,.profile-menu,.notification-popover{border-color:#dce4ef;box-shadow:var(--shadow-floating);border-radius:12px}
+.app-shell .sidebar nav button{font-size:13px;letter-spacing:.005em}
+.app-shell .sidebar nav button:hover{background:#f1f4f8}
+.app-shell .sidebar nav button.active,.app-shell .sidebar nav button[aria-current=page]{background:#edf2fa;color:#254675}
+.sidebar-heading h2{font-family:Outfit,sans-serif;font-weight:500}
+.sidebar-programs h3{font-family:'Instrument Sans',sans-serif;font-size:12px;color:#66738a}
+.sidebar-program-icon{background:#395688}
+
+/* Existing composition, with calmer surfaces and more legible information. */
+.home-hero{border-radius:14px;box-shadow:0 2px 6px #16315406}
+.hero-content h1{font-family:Outfit,sans-serif;font-size:46px;font-weight:600;letter-spacing:-.035em;color:#142e5b}
+.hero-content p{font-size:16px;line-height:1.6;color:#385778}
+.hero-content .eyebrow{font-size:10px;color:#4a6d96;letter-spacing:2.4px}
+.hero-actions{gap:12px}.hero-actions button{height:44px;font-size:13px}
+.panel,.kpi-card,.program-card,.community-card,.risk-card,.proposal-summary,.risk-metrics article{background:#fff;border-color:var(--line);border-radius:var(--radius-card);box-shadow:var(--shadow-card)}
+.panel{padding:20px}.section-heading{margin-bottom:16px}.section-heading p{font-size:13px}
+.section-heading .text-link{font-size:12px}
+.kpi-grid{gap:14px;margin:16px 0 18px}.kpi-card{gap:14px;padding:20px;min-height:126px}
+.kpi-card:hover{border-color:#b8cbe6;box-shadow:0 4px 18px #1b35520d}
+.kpi-copy>strong{font-size:13px;line-height:1.45;font-weight:600;color:#30496c}
+.kpi-copy>b,.risk-metrics strong,.pending-card b{font-family:Outfit,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.03em;font-weight:500}
+.kpi-copy>b{font-size:32px;line-height:1.25;margin:4px 0;color:#173e76}
+.kpi-copy>small{font-size:11px;line-height:1.5;color:#61738a}
+.icon-tile{border-radius:12px;background:#edf3fd;color:#315aa0}
+.icon-tile.red{color:#bd314b;background:#fff0f2}.icon-tile.purple{color:#665196;background:#f2eff8}
+.home-lower{gap:18px}.program-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px}
+.program-card{padding:16px;background:#fcfdff;box-shadow:none}
+.program-card-top{gap:12px}.program-title{font-size:14px;font-weight:600;line-height:1.45;color:#223f68}
+.program-card p,.program-card .date{font-size:12px;line-height:1.5;color:#526d8d}
+.vehicle-thumb{border-radius:7px}.vehicle-small{border-radius:5px}
+.phase-tag{border-radius:5px;font-size:10px;padding:4px 7px;color:#305f86;background:#edf4fa;line-height:1.5}
+.phase-orange{color:#865314;background:#fff4df}
+.program-card footer{font-size:11px;margin-top:17px}.program-card footer .status{font-size:11px}
+.status{font-size:12px;gap:6px}.status i{width:7px;height:7px}.status-green{color:#14775f}.status-orange{color:#94600e}.status-red{color:#b32a43}
+.pending-card{border-radius:10px;padding:16px;gap:13px;min-height:132px}
+.pending-card strong{font-size:13px;font-weight:600;line-height:1.5}.pending-card b{font-size:30px}.pending-card small{font-size:11px;line-height:1.7}
+.pending-red{background:#fff7f8;border-color:#f5dfe4;color:#ae304a}.pending-blue{background:#f4f8ff;border-color:#e0e9f7}.pending-purple{background:#f8f6fc;border-color:#e9e3f3}
+.pending-card:hover{box-shadow:0 3px 12px #1b35520a}
+.page-heading h1,.workspace-heading h1{font-family:Outfit,sans-serif;font-size:32px;font-weight:500}
+.page-heading p,.workspace-heading p{font-size:14px;line-height:1.7}.page-heading .eyebrow{font-size:10px;font-weight:600;color:#5a7496}
+.page-heading{margin-bottom:24px}
+.community-intro{border-radius:12px;background:#edf3fa;border-color:#dbe6f3}.community-intro p{font-size:14px}
+.community-card h2{font-size:21px;font-weight:500}.community-card>p{font-size:14px;color:#536985}
+.management-kpis .kpi-copy>strong{font-size:13px}.management-kpis .kpi-copy>small{font-size:11px}
+.management-chart h2{font-size:20px;font-weight:500}.management-chart>p{font-size:12px}.management-bars li>div{font-size:13px}
+.management-program dt,.management-plan-facts dt{font-size:12px}.management-program dd,.management-plan-facts dd{font-size:13px}
+.risk-metrics article{padding:18px}.risk-metrics article>span{font-size:13px}.risk-metrics strong{font-size:32px}.risk-metrics small{font-size:11px}
+.risk-badge,.pill{font-size:11px;font-weight:600;line-height:1.5}
+.risk-filters,.management-scope{gap:16px}.management-tabs,.standalone-tabs{margin-bottom:20px}
+
+/* Tables exclude the numeric risk matrix and the seven-card OPR canvas. */
+.table-scroll{border-color:#dfe6f0;border-radius:10px}
+.table-scroll table{font-size:13px;color:#405878;line-height:1.5}
+.table-scroll th{background:#f3f6fa;color:#526780;font-size:11px;font-weight:600;padding:12px 14px;border-color:#dfe6ef}
+.table-scroll td{padding:12px 14px;border-color:#e8edf4}
+.table-scroll tbody tr:hover{background:#f6f9fe}
+.plans-table td{padding:10px 12px}.plans-table td:nth-child(3){font-size:11px}
+.table-scroll td>small{font-size:11px}.plans-table small{font-size:11px}
+.workspace-tabs button,.standalone-tabs button{font-size:13px;padding:12px 16px;border-radius:7px 7px 0 0;color:#5f728c}
+.workspace-tabs button:hover,.standalone-tabs button:hover{background:#edf3fc;color:#31568e}
+.workspace-tabs button.active,.standalone-tabs button.active{background:#eaf1fb;border-bottom-color:#315eaa;color:#234c8e}
+.edit-cards button{border-radius:12px;padding:20px;box-shadow:var(--shadow-card)}
+.edit-cards button b{font-size:14px;font-weight:600}.edit-cards button small{font-size:12px;line-height:1.5}
+.edit-cards button:hover:not(:disabled){border-color:#a9bfdf;background:#fcfdff}
+.preview-title h3{font-size:15px;color:#405f83}.preview-title p{font-size:12px}.preview-info{font-size:11px}
+.zoom-controls button{border-radius:7px;min-height:34px;font-size:12px}
+.timeline-preview{border-radius:12px}.preview-toolbar{padding:10px 12px}
+.pdp-svg,.opr-preview{font-family:'Segoe UI',Arial,sans-serif}
+.opr-preview :is(h2,h3){font-family:'Segoe UI',Arial,sans-serif;font-weight:700;letter-spacing:normal}
+
+.modal-backdrop{background:#142c5066;backdrop-filter:blur(3px)}
+.modal{border-radius:16px;border:1px solid #d9e3f0;box-shadow:var(--shadow-floating)}
+.modal>header{background:#fafbfd;border-bottom-color:#e2e8f1;padding:22px 24px}
+.modal>header h2{font-size:24px;font-weight:500}.modal-body{padding:24px}
+.dialog-actions{padding-top:18px;border-top:1px solid #e7ecf3;margin-top:24px}
+.risk-editor .dialog-actions{bottom:0;padding-top:14px;padding-bottom:4px}
+.filter-search:focus-within{border-color:#7194ce;box-shadow:0 0 0 3px #3064c710}
+.empty{padding:36px 20px}.empty h3{font-size:20px;font-weight:500}.empty p{font-size:13px;line-height:1.7;max-width:540px;margin:8px auto}
+.error-box,.subtle-banner,.publication-policy,.conflict-row{border-radius:9px;line-height:1.65}
+.error-box{font-size:13px}.audit-event-heading h3{font-size:15px}.audit-event-body>p{font-size:12px}.audit-event-heading time{font-size:11px}
+.notification-popover-heading h2{font-family:Outfit,sans-serif;font-weight:500}.notice-copy strong{font-size:14px}.notice-copy time{font-size:12px}
+.notice-requests-toggle{font-size:13px}.assistant-launcher{background:#244a94;box-shadow:0 4px 16px #183b7b30;font-size:13px;padding:13px 20px}
+.assistant-panel>header h2{font-size:22px}.assistant-welcome p,.assistant-message,.user-message{font-size:13px}.assistant-suggestions button{font-size:13px;border-radius:9px}
+.knowledge-list button small{font-size:11px}.history-item p,.access-request-card p{font-size:13px}
+
+@media(max-width:1200px){.kpi-card{padding:18px 14px;gap:11px}.kpi-copy>strong{font-size:12px}.pending-panel{gap:12px}.pending-card{padding:14px}.program-card{padding:15px}}
+@media(max-width:900px){.hero-content h1{font-size:40px}.hero-content p{font-size:15px}.kpi-card{min-height:118px}.management-kpis .kpi-copy>strong{font-size:12px}.panel{padding:18px}.page-heading h1,.workspace-heading h1{font-size:30px}}
+@media(max-width:620px){
+  .home-hero{height:auto;min-height:248px}.hero-content{padding:24px 20px}.hero-content h1{font-size:36px}.hero-content p{font-size:14px;line-height:1.55}.hero-actions button{font-size:12px;padding:10px 12px;min-height:42px;gap:7px}
+  .kpi-grid{gap:10px;margin:14px 0}.kpi-card{padding:14px 12px;gap:9px;min-height:144px}.kpi-copy>strong{font-size:12px}.kpi-copy>small{font-size:11px}.kpi-copy>b{font-size:29px}.kpi-card>.icon-tile{width:30px;height:30px}
+  .panel{padding:17px 14px}.section-heading h2{font-size:21px}.section-heading .text-link{font-size:11px}.program-card{padding:16px}.program-card p,.program-card .date{font-size:12px}.program-card footer{font-size:12px}
+  .pending-card{min-height:128px;padding:16px}.pending-card strong{font-size:13px}.pending-card small{font-size:11px}
+  .page-heading h1,.workspace-heading h1{font-size:29px}.page-heading p,.workspace-heading p{font-size:13px}.page-heading .eyebrow{font-size:9px}.page-heading .button-row{gap:8px}
+  .list-toolbar>select{font-size:13px}.form-grid{gap:16px}.modal-body{padding:20px}.modal>header{padding:18px 20px}.modal>header h2{font-size:22px}.dialog-actions{gap:9px}.dialog-actions button{font-size:12px;padding:9px 12px;min-height:40px}
+  .workspace-tabs button,.standalone-tabs button{font-size:12px;padding:11px 13px}.edit-state{white-space:normal}.edit-state>.primary-button{font-size:12px;min-height:34px}.edit-cards button{padding:15px}.edit-cards button b{font-size:14px}.edit-cards button small{font-size:12px}.edit-label{font-size:11px}
+  .preview-toolbar{gap:8px}.preview-title p{font-size:11px}.preview-toolbar>.small-button{font-size:12px;min-height:34px}.zoom-controls button{font-size:12px}
+  .community-intro p{font-size:13px}.management-kpis .kpi-copy>small{font-size:11px}.management-kpis .kpi-card{min-height:130px}.management-chart h2{font-size:20px}
+  .risk-metrics article{padding:15px 13px}.risk-metrics article>span{font-size:12px}.risk-metrics small{font-size:11px}.assistant-launcher{font-size:12px;padding:12px 16px}.assistant-input textarea{font-size:16px}
+}
+@media(forced-colors:active){select{appearance:auto;background-image:none}.workspace-tabs button.active,.standalone-tabs button.active{border-bottom:3px solid Highlight}.app-shell .sidebar nav button[aria-current=page]{outline:1px solid Highlight}}
+@media(prefers-reduced-motion:reduce){button,a,input,select,textarea{transition:none}}

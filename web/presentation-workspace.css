@@ -1,0 +1,11 @@
+.presentation-workspace{min-width:0}
+.presentation-workspace .presentation-origin{font-size:14px;font-weight:600;color:#264a80;overflow-wrap:anywhere}
+.presentation-workspace-bar{flex-wrap:wrap;padding-bottom:12px}
+.presentation-workspace-links{display:flex;align-items:center;flex-wrap:wrap;gap:16px}
+.presentation-workspace-bar .edit-state{flex-wrap:wrap;white-space:normal;padding-bottom:0}
+@media(max-width:620px){
+  .presentation-workspace .workspace-heading{align-items:flex-start;flex-direction:column;gap:12px}
+  .presentation-workspace .workspace-heading>.button-row{justify-content:flex-start}
+  .presentation-workspace-links{gap:12px}
+  .presentation-workspace-bar .edit-state{gap:10px}
+}

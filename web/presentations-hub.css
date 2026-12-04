@@ -1,0 +1,14 @@
+.presentations-hub-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 18px; }
+.presentations-hub-card { display: flex; flex-direction: column; min-width: 0; gap: 12px; }
+.presentations-hub-card-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.presentations-hub-card h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.presentations-hub-card p { margin: 0; overflow-wrap: anywhere; }
+.presentations-hub-summary { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: center; gap: 12px; }
+.presentations-hub-card > a { margin-top: auto; align-self: flex-start; text-decoration: none; }
+.presentations-hub .filter-search { flex: 1; min-width: 0; }
+.presentations-hub .filter-search input { min-width: 0; width: 100%; }
+@media (max-width: 600px) {
+  .presentations-hub-card-heading { flex-wrap: wrap; }
+  .presentations-hub .list-toolbar { flex-wrap: wrap; }
+  .presentations-hub .filter-search { flex-basis: 100%; }
+}

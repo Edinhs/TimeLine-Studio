@@ -1,0 +1,38 @@
+/* Banner editorial solicitado; ações de trabalho permanecem próximas aos indicadores. */
+.home-page .home-hero{height:auto;min-height:288px}
+.home-page .hero-content{max-width:52%;padding:23px 34px 30px}
+.home-page .hero-content h1{font-family:'Instrument Sans','Segoe UI',sans-serif;font-size:52px;font-weight:400;line-height:1.07;letter-spacing:-.035em;margin:0;color:#111e40}
+.home-page .hero-content h1>span{font-family:Georgia,'Times New Roman',serif;font-size:1.16em;font-weight:400;letter-spacing:-.025em;line-height:1.08;color:#174993}
+.home-page .hero-content p{font-size:15px;font-weight:400;line-height:1.65;color:#234e8c;margin:21px 0 28px;max-width:450px}
+.hero-signature{display:flex;align-items:center;gap:23px;font-size:8px;font-weight:500;letter-spacing:3px;line-height:1.8;text-transform:uppercase;color:#43679d}
+.hero-signature:before{content:'';display:block;width:37px;height:1px;background:#193c80;flex-shrink:0}
+.home-page .hero-slogan{display:flex;flex-direction:column;gap:10px;left:50%;right:auto;top:50%;transform:translateY(-50%);padding:5px 0 5px 22px;border-left:1px solid #ffffffa6;color:#fff;font-size:8px;font-weight:600;line-height:1.9;letter-spacing:3px;text-transform:uppercase;text-shadow:0 1px 8px #162d4660}
+.home-work-toolbar{display:flex;align-items:center;justify-content:space-between;gap:20px;margin:18px 0 0}
+.home-work-toolbar h2{font-size:23px;margin:0}
+.home-work-toolbar .hero-actions{margin:0}
+@media(max-width:1200px){
+  .home-page .hero-content{max-width:58%;padding:26px 28px}
+  .home-page .hero-content h1{font-size:45px}
+  .home-page .hero-slogan{left:60%;font-size:7px;letter-spacing:2.3px;padding-left:16px}
+}
+@media(max-width:760px){
+  .home-page .home-hero{background-position:65% center;background-image:linear-gradient(90deg,rgba(234,243,253,.97),rgba(234,243,253,.9) 58%,rgba(234,243,253,.3)),url('/assets/hero.png')}
+  .home-page .hero-content{max-width:100%;padding:26px 24px 20px}
+  .home-page .hero-content h1{font-size:42px}
+  .home-page .hero-content p{font-size:14px;margin:19px 0 24px}
+  .home-page .hero-slogan{position:relative;top:auto;left:auto;transform:none;border-left:0;display:flex;flex-direction:row;flex-wrap:wrap;gap:8px 18px;padding:0 24px 23px;color:#36577f;text-shadow:none;font-size:7px;letter-spacing:1.8px}
+}
+@media(max-width:480px){
+  .home-page .hero-content{padding:25px 20px 18px}
+  .home-page .hero-content h1{font-size:clamp(27px,8.8vw,36px)}
+  .home-page .hero-content p{font-size:13px;max-width:290px}
+  .home-page .hero-copy-break{display:none}
+  .hero-signature{gap:12px;font-size:7px;letter-spacing:1.8px}
+  .hero-signature:before{width:25px}
+  .home-page .hero-slogan{padding:0 20px 22px;gap:8px 13px;font-size:7px;letter-spacing:1.3px}
+  .home-work-toolbar{flex-wrap:wrap;gap:10px;margin-top:17px}
+  .home-work-toolbar h2{font-size:22px}
+  .home-work-toolbar .hero-actions{width:100%;gap:9px}
+  .home-work-toolbar .hero-actions button{flex:1;min-width:0;height:auto;min-height:42px;font-size:12px;padding:10px 9px}
+}
+@media(forced-colors:active){.home-page .hero-slogan,.hero-signature{color:CanvasText}.hero-signature:before{background:CanvasText}.home-page .home-hero{border:1px solid CanvasText}}
