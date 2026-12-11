@@ -16,10 +16,10 @@ Revisão de 11 de dezembro de 2026.
 
 ## Verificações
 
-- Build de produção do TypeScript e Vite, suíte de testes do projeto com SQLite e PostgreSQL 17, compilação sintática do worker Python e auditoria do npm.
+- O GitHub Actions aprovou o build de produção do TypeScript e Vite, 1.130 testes em 90 arquivos com SQLite e PostgreSQL 17 e a compilação sintática do worker Python. A auditoria do npm reportou zero vulnerabilidades na execução do commit `9a2c67d`. [Resultados da execução](https://github.com/Edinhs/TimeLine-Studio/actions/runs/48843551521)
 - Os cenários de migração exercitam banco novo, formato legado, reexecução, origens PostgreSQL conflitantes, concorrência, rollback, chaves estrangeiras, trilha de auditoria e isolamento das visões de integração.
 - A atualização também foi ensaiada em uma cópia do SQLite existente, com preservação dos registros e verificações de integridade.
-- O workflow de CI executa build, testes, validação do worker e auditoria de dependências no GitHub. A configuração usa Node.js 22, a versão do ambiente Databricks.
+- O workflow de CI usa Node.js 22, a versão do ambiente Databricks.
 
 ## Pendências de homologação
 
