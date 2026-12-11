@@ -1,3 +1,4 @@
+import { REPORT_MAX_SECTIONS } from '../shared/opr-types';
 import type { Activity, Component, Plan } from '../shared/types';
 import { addDays, isIsoDate, resolveAnchor } from '../shared/time';
 import { DIMENSIONS, dimension } from '../shared/presentation';
@@ -96,7 +97,7 @@ export function builderError(plan: Plan): string {
       for(const report of presentation.reports){
         if(!doc.components.some(component=>component.id===report.componentId))return 'O componente selecionado na apresentação não está disponível.';
         if(!text(report.title,300,true)||!text(report.subtitle,500,true)||typeof report.showTimeline!=='boolean')return 'Revise a identificação do relatório por componente.';
-        if(!Array.isArray(report.sections)||report.sections.length<1||report.sections.length>8||new Set(report.sections.map(section=>section.id)).size!==report.sections.length||report.sections[0].topic!=='schedule'||report.sections[0].visible!==true)return 'Mantenha o cronograma como primeira seção visível e até oito seções por relatório.';
+        if(!Array.isArray(report.sections)||report.sections.length<1||report.sections.length>REPORT_MAX_SECTIONS||new Set(report.sections.map(section=>section.id)).size!==report.sections.length||report.sections[0].topic!=='schedule')return 'Mantenha o cronograma como primeira seção e até doze seções por relatório.';
         for(const section of report.sections){
           if(!section.id||section.id.length>300||!text(section.title,300)||!section.title.trim()||!text(section.text,15000)||!text(section.notes,5000,true)||!['schedule','sourcing','mechanical','software','hardware','validation','requirements','custom'].includes(section.topic)||!['automatic','manual'].includes(section.mode)||!['auto','green','orange','red','none'].includes(section.status)||typeof section.visible!=='boolean')return 'Revise os campos das seções da apresentação.';
           for(const [key,max] of [['activityIds',3000],['riskIds',500],['deliverableIds',500]] as const){const ids=section[key];if(ids!==undefined&&(!Array.isArray(ids)||ids.length>max||ids.some(id=>typeof id!=='string'||!id||id.length>300)||new Set(ids).size!==ids.length))return 'Revise as referências selecionadas na apresentação.';}

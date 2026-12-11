@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { createPresentationBytes, toLegacyPlan } from '../../lib/export';
-import { buildCompactDisplayList, buildDisplayList, LOGO_URI } from '../../lib/legacy-engine.mjs';
+import { buildStudioDisplayList, createPresentationBytes, reportTimelineDisplayList } from '../../lib/export';
+import { fitPresentationGraphic } from '../../shared/presentation-layout';
+import { LOGO_URI } from '../../lib/legacy-engine.mjs';
 import template from '../../lib/presentation-template.json';
 import { defaultSlideScene, resolveSlideScene, saveSlideScene } from '../../shared/slide-scene';
 import { defaultReport } from '../../shared/opr';
@@ -51,6 +52,26 @@ function freeze(value: object) {
 }
 
 describe('cenas visuais compartilhadas para PPTX nativo', () => {
+  it('exporta a ordem escolhida e omite camadas ocultas e suas conexões', async () => {
+    const plan = fixture();
+    const layer = (id: string): SlideElement => ({ id, type: 'text', text: id, x: 20, y: 20, w: 100, h: 30 });
+    const connector: SlideElement = {
+      id: 'connector', type: 'shape', shape: 'line', stroke: '#123456', x: 0, y: 0, w: 100, h: 10,
+      connection: { from: 'Visible front', to: 'Hidden layer' },
+    };
+    edit(plan, 'cover', {
+      elements: [layer('Visible front'), { ...layer('Hidden layer'), x: 220 }, layer('Visible back'), connector],
+      order: ['Visible back', 'Hidden layer', 'Visible front', 'connector'],
+      hiddenIds: ['Hidden layer', ...defaultSlideScene(plan, 'cover').elements.filter(item => item.locked).map(item => item.id)],
+    });
+    const slide = (await unpack(createPresentationBytes(plan))).slides[0];
+    expect(slide).not.toContain('Hidden layer');
+    expect(slide).not.toContain('123456');
+    expect(slide.indexOf('Visible back')).toBeGreaterThanOrEqual(0);
+    expect(slide.indexOf('Visible front')).toBeGreaterThan(slide.indexOf('Visible back'));
+    expect(slide).toContain('C2');
+  });
+
   it('mantém o caminho legado sem edição correspondente e restaura a saída original', async () => {
     const plan = fixture(), original = createPresentationBytes(plan);
     edit(plan, 'component:removed');
@@ -203,22 +224,30 @@ describe('cenas visuais compartilhadas para PPTX nativo', () => {
     expect(circles).toHaveLength(3);
     circles.forEach((circle, i) => {
       expect(circle).toContain(`val="${i === level ? ['00B050', 'FFFF00', 'FF0000'][i] : 'FFFFFF'}"`);
-      expect(circle).toContain(geometry({ x: 571.5 + i * 14, y: 115.5, w: 10, h: 10 }));
+      expect(circle).toContain(geometry({ x: 543 + i * 35, y: 116.25, w: 25, h: 25 }));
     });
   });
 
   it.each(['overview', 'component:alpha'])('exporta DL completo como grupo editável na geometria de %s', async slideId => {
     const plan = fixture(), id = slideId === 'overview' ? 'overview-timeline' : 'section-schedule-timeline';
+    const activity = plan.document.activities.find(item => item.componentId === 'alpha')!;
+    activity.icons = [{ id: 'alpha-icon', kind: 'star', when: activity.start }];
     const timeline = { ...element(plan, slideId, id), x: 60.5, y: 100.25, w: 800.5, h: 200.75 };
     edit(plan, slideId, { elements: [timeline] });
     const xml = (await unpack(createPresentationBytes(plan, slideId === 'overview' ? undefined : 'alpha'))).slides[slideId === 'overview' ? 1 : 0];
-    const group = groups(xml).find(s => s.includes(geometry(timeline)))!;
-    const dl = slideId === 'overview' ? buildDisplayList(toLegacyPlan(plan)) : buildCompactDisplayList(toLegacyPlan(plan), 'alpha');
+    const dl = slideId === 'overview' ? buildStudioDisplayList(plan) : reportTimelineDisplayList(plan, 'alpha');
+    const bounds = slideId === 'overview' ? timeline : fitPresentationGraphic(timeline, dl);
+    const group = groups(xml).find(s => s.includes(geometry(bounds)))!;
     expect(group).toContain('<a:chOff'); expect(group).toContain('<a:custGeom>');
-    expect(shapes(group)).toHaveLength(dl.prims.filter((p: any) => p.k !== 'img').length + (slideId === 'overview' ? 1 : 0));
+    expect(shapes(group)).toHaveLength(dl.prims.filter((p: any) => p.k !== 'img').length);
     for (const p of dl.prims) if (p.k === 'text') expect(group).toContain(`<a:t>${p.s}</a:t>`);
     expect(group).toContain('ALPHA');
-    if (slideId === 'overview') expect(group).toContain('BETA'); else expect(xml).not.toContain('BETA');
+    if (slideId === 'overview') expect(group).toContain('BETA');
+    else {
+      expect(xml).not.toContain('BETA');
+      expect(group).toContain('wrap="none" lIns="0" tIns="0" rIns="0" bIns="0"');
+      expect(group).not.toContain('<a:normAutofit/>');
+    }
     const ids = [...xml.matchAll(/<p:cNvPr id="(\d+)"/g)].map(m => m[1]);
     expect(new Set(ids).size).toBe(ids.length);
   });

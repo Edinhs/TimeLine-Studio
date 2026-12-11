@@ -42,6 +42,66 @@
 .operations-review-summary > span { font-size: 13px; color: #526782; }
 .operations-review-summary b { color: #244784; font-variant-numeric: tabular-nums; }
 .operations-review-summary > button { margin-left: auto; }
+.import-quick-panel { margin-bottom: 18px; }
+.import-quick-form { display: grid; gap: 14px; margin-top: 12px; }
+.import-quick-drop { min-height: 120px; padding: 20px; cursor: pointer; }
+.import-quick-drop.is-drag-over { border-color: #245bba; background: #edf3ff; }
+.import-quick-controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; }
+.import-quick-controls .field { flex: 0 1 240px; margin: 0; }
+.import-quick-controls .primary-button { min-height: 44px; }
+.import-processing-panel { padding: 20px; }
+.import-progress { display: grid; gap: 12px; padding: 16px 18px; margin-top: 12px; border: 1px solid #d5e2f4; border-radius: 10px; background: #f8fbff; text-align: left; }
+.import-progress-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.import-progress-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.import-progress-title > svg { flex: none; color: #1d4ed8; }
+.import-progress-title > div { min-width: 0; display: grid; gap: 2px; }
+.import-progress-title strong { font-size: 13px; color: #122959; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-progress-title span { font-size: 12px; color: #47628b; }
+.import-progress-percent { font-size: 13px; font-weight: 700; color: #173a8a; font-variant-numeric: tabular-nums; flex: none; }
+.import-progress-spin { animation: import-spin 1s linear infinite; }
+@keyframes import-spin { to { transform: rotate(360deg); } }
+.import-progress-track { position: relative; height: 10px; border-radius: 999px; background: #e2ebf7; overflow: hidden; }
+.import-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #1d4ed8, #2563eb, #3b82f6); transition: width .28s ease; }
+.import-progress-active .import-progress-fill { background-size: 200% 100%; animation: import-shimmer 1.8s ease-in-out infinite; }
+@keyframes import-shimmer { 0% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } 100% { background-position: 0% 50%; } }
+.import-progress-success .import-progress-fill { background: #16a34a; }
+.import-progress-warning .import-progress-fill { background: #d97706; }
+.import-progress-error .import-progress-fill { background: #dc2626; }
+.import-progress-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; list-style: none; margin: 2px 0 0; padding: 0; }
+.import-progress-steps li { display: flex; align-items: center; gap: 7px; font-size: 11px; color: #64748b; min-width: 0; }
+.import-progress-steps li > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.import-progress-steps li.is-current { color: #164494; font-weight: 600; }
+.import-progress-steps li.is-done { color: #166534; font-weight: 600; }
+.import-step-dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 999px; background: #e2e8f0; color: #475569; font-size: 10px; font-weight: 700; flex: none; }
+.import-progress-steps li.is-current .import-step-dot { background: #dbeafe; color: #1d4ed8; }
+.import-progress-steps li.is-done .import-step-dot { background: #dcfce7; color: #15803d; }
+.import-reading-success { display: flex; align-items: center; gap: 9px; margin: 12px 0; padding: 11px 14px; border: 1px solid #bbf7d0; border-radius: 9px; background: #f0fdf4; color: #166534; font-size: 13px; font-weight: 600; }
+.import-unidentified-card { margin: 14px 0; border-color: #f4c78e; background: #fffaf2; display: grid; gap: 12px; }
+.import-unidentified-card.is-error { border-color: #f3b7c0; background: #fff5f6; }
+.import-unidentified-head { display: flex; align-items: flex-start; gap: 14px; }
+.import-unidentified-head h2 { margin: 0 0 6px; font-size: 18px; color: #7c2d12; }
+.import-unidentified-card.is-error .import-unidentified-head h2 { color: #991b1b; }
+.import-unidentified-head p { margin: 0; font-size: 13px; color: #5c4632; line-height: 1.55; }
+.import-unidentified-hint { margin: 0; font-size: 12px; color: #64748b; line-height: 1.55; }
+@media (max-width: 780px) { .import-progress-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .import-progress-spin, .import-progress-active .import-progress-fill { animation: none; } }
+.import-studio-section { margin: 16px 0; display: grid; gap: 14px; }
+.import-plan-meta-bar { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(180px, 1fr); gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }
+.import-plan-meta-bar .field { margin: 0; }
+.import-studio-heading { margin: 0; }
+.import-studio-frame { display: flex; flex-direction: column; height: clamp(360px, 58dvh, 620px); min-height: 360px; border: 1px solid #cbd5e1; border-radius: 10px; background: #edf1f7; overflow: hidden; }
+.import-studio-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; background: #ffffff; border-bottom: 1px solid #e2e8f0; flex-shrink: 0; }
+.import-studio-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.import-studio-actions .small-button { display: inline-flex; align-items: center; gap: 6px; }
+.import-studio-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-left: auto; }
+.import-studio-counts { font-size: 12px; color: #526782; font-weight: 600; font-variant-numeric: tabular-nums; }
+.import-studio-history, .import-studio-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.import-studio-canvas-host { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
+.import-studio-canvas-host .studio-canvas-area { flex: 1; min-height: 0; }
+@media (max-width: 720px) {
+  .import-plan-meta-bar { grid-template-columns: 1fr; }
+  .import-studio-frame { height: 480px; min-height: 400px; }
+}
 .operations-audit-scope { margin-bottom: 18px; padding: 16px 20px; display: flex; align-items: flex-start; gap: 13px; border: 1px solid #dce5f1; border-radius: 12px; background: #f7faff; }
 .operations-audit-scope > svg { flex: none; color: #4267a1; margin-top: 2px; }
 .operations-audit-scope strong { color: #294b7d; font-size: 14px; }

@@ -4,12 +4,14 @@ import { demoSeed } from '../fixtures/demo-seed';
 import type { Bootstrap, Plan, PlanDetail } from '../../shared/types';
 import type { PlanPresentation } from '../../shared/opr-types';
 import type { AppContextValue } from '../../web/context';
-import { api, post, put, remove } from '../../web/api';
+import { api, patch, post, put, remove } from '../../web/api';
 import { exportPlan, exportPresentation } from '../../lib/export';
 import { PresentationView, type PresentationViewProps } from '../../web/plan-presentation';
+import { PdpStudioEditor } from '../../web/studio/PdpStudioEditor';
 import { Timeline } from '../../web/timeline';
 import { ErrorBox, Modal } from '../../web/ui';
 import { PlanWorkspace } from '../../web/workspace';
+import { getLocale } from '../../web/i18n';
 
 // Invoke the real workspace with persistent hook slots, as in presentation-navigation.
 // Effects are captured: only loading and the unsaved guard are explicitly exercised.
@@ -32,7 +34,7 @@ vi.mock('react', async importOriginal => ({
 }));
 vi.mock('../../web/api', async importOriginal => ({
   ...await importOriginal<typeof import('../../web/api')>(),
-  api: vi.fn(), post: vi.fn(), put: vi.fn(), remove: vi.fn(),
+  api: vi.fn(), patch: vi.fn(), post: vi.fn(), put: vi.fn(), remove: vi.fn(),
 }));
 vi.mock('../../lib/export', () => ({ exportPlan: vi.fn(), exportPresentation: vi.fn() }));
 vi.mock('../../web/plan-presentation', () => ({ PresentationView: () => null }));
@@ -111,9 +113,27 @@ beforeEach(() => {
   vi.stubGlobal('document', { body: { dataset } });
   vi.stubGlobal('window', { confirm: vi.fn(() => false), addEventListener: vi.fn(), removeEventListener: vi.fn() });
 });
-afterEach(() => { vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('PlanWorkspace real: área Apresentação', () => {
+  it('troca o idioma do cronograma e da exportação sem alterar a interface nem o plano', async () => {
+    const values = new Map<string, string>();
+    vi.stubGlobal('localStorage', { getItem: (key: string) => values.get(key), setItem: (key: string, value: string) => values.set(key, value) });
+    const initial = await mount();
+    const interfaceLocale = getLocale();
+    const picker = presentation(initial).languageSelector as Element;
+    picker.props.onChange('en');
+    const updated = presentation();
+    expect(updated.sources?.locale).toBe('en');
+    expect(updated.plan).toBe(presentation(initial).plan);
+    expect(updated.dirty).toBe(false);
+    expect(getLocale()).toBe(interfaceLocale);
+    await updated.onExport();
+    expect(exportPresentation).toHaveBeenCalledWith(verified.plan, undefined, expect.objectContaining({ locale: 'en' }));
+    expect(render('studio').find(node => node.type === PdpStudioEditor)?.props.locale).toBe('en');
+    harness.states = [];
+    expect(presentation(await mount()).sources?.locale).toBe('en');
+  });
   it.each(['presentation', 'opr'])('%s mostra título próprio e contexto do plano sem navegação/exportação do PDP', async tab => {
     const nodes = await mount(tab);
     expect(nodes.filter(node => node.type === 'h1').map(node => text(node.props.children))).toEqual(['Apresentação']);
@@ -135,31 +155,23 @@ describe('PlanWorkspace real: área Apresentação', () => {
     await mount(tab);
     presentation(render(tab)).update(changedPresentation());
     const nodes = render(tab), draft = presentation(nodes).plan, lock = detail.lock;
-    button(nodes, 'Abrir PDP').props.onClick();
-    expect(context.navigate).toHaveBeenLastCalledWith({ page: 'plan', id: detail.plan.id, tab: 'project' });
+    button(nodes, 'Abrir plano').props.onClick();
+    expect(context.navigate).toHaveBeenLastCalledWith({ page: 'plan', id: detail.plan.id, tab: 'studio' });
     button(nodes, 'Trocar apresentação').props.onClick();
     expect(context.navigate).toHaveBeenLastCalledWith({ page: 'presentation' });
     button(nodes, 'Apresentação').props.onClick();
     expect(context.navigate).toHaveBeenLastCalledWith({ page: 'presentation' });
-    button(nodes, 'Consultar assistente').props.onClick();
-    expect(context.ask).toHaveBeenCalledWith(detail.plan.id);
     expect(presentation(render(tab)).plan).toBe(draft);
     expect(detail.lock).toBe(lock);
     expect(remove).not.toHaveBeenCalled(); expect(put).not.toHaveBeenCalled();
   });
 
-  it('project conserva heading, abas, exportação e editor do PDP', async () => {
-    const nodes = await mount('project');
-    expect(nodes.filter(node => node.type === 'h1').map(node => text(node.props.children))).toEqual([detail.plan.name]);
-    const nav = nodes.find(node => node.type === 'nav' && node.props['aria-label'] === 'Áreas do plano')!;
-    expect(nav).toBeDefined();
-    expect(elements(nav).filter(node => node.props['aria-current'] === 'page').map(node => text(node.props.children))).toEqual(['PDP']);
-    expect(elements(nav).some(node => text(node.props.children) === 'Apresentação')).toBe(false);
-    expect(nodes.find(node => node.type === 'select' && node.props['aria-label'] === 'Exportar plano')).toBeDefined();
-    expect(button(nodes, 'Editar plano').props.disabled).toBe(false);
-    expect(nodes.some(node => node.type === Timeline)).toBe(true);
-    expect(nodes.some(node => node.type === PresentationView)).toBe(false);
-    expect(nodes.some(node => node.type === 'button' && text(node.props.children) === 'Trocar apresentação')).toBe(false);
+  it.each(['studio', 'project', ''])('abre o Editor visual para a rota %j', async tab => {
+    const nodes = await mount(tab);
+    const studio = nodes.find(node => node.type === PdpStudioEditor);
+    expect(studio?.props.plan).toEqual(detail.plan);
+    expect(studio?.props.canEdit).toBe(true);
+    expect(nodes.some(node => node.props.className === 'workspace-page')).toBe(false);
   });
 
   it.each(['presentation', 'opr'])('%s reserva a edição pelo botão e habilita PresentationView', async tab => {
@@ -203,7 +215,7 @@ describe('PlanWorkspace real: área Apresentação', () => {
     const beforeUnload = vi.mocked(window.addEventListener).mock.calls.find(([name]) => name === 'beforeunload')![1] as (event: any) => void;
     const event = { preventDefault: vi.fn(), returnValue: undefined };
     beforeUnload(event); expect(event.preventDefault).toHaveBeenCalledOnce(); expect(event.returnValue).toBe('');
-    expect(render('project').find(node => node.type === Timeline)!.props.plan).toBe(props.plan);
+    expect(render('studio').find(node => node.type === PdpStudioEditor)!.props.plan).toBe(props.plan);
     expect(presentation(render('opr')).plan).toBe(props.plan);
     if (typeof cleanup === 'function') cleanup();
     expect(dataset.argusUnsaved).toBe('');
@@ -224,12 +236,30 @@ describe('PlanWorkspace real: área Apresentação', () => {
     await render().find(node => node.type === 'form')!.props.onSubmit(event);
     expect(event.preventDefault).toHaveBeenCalledOnce();
     expect(put).toHaveBeenCalledExactlyOnceWith(`/plans/${draft.id}`, {
-      expectedVersion, document: draft.document, name: draft.name, sopDate: draft.sopDate, message: 'Revisão da apresentação',
+      expectedVersion, expectedUpdatedAt: draft.updatedAt, document: draft.document, name: draft.name, sopDate: draft.sopDate, message: 'Revisão da apresentação',
     });
     expect(context.refresh).toHaveBeenCalledOnce();
     expect(presentation().dirty).toBe(false);
     expect(presentation().plan.version).toBe(expectedVersion + 1);
     expect(render().some(node => node.type === Modal)).toBe(false);
+  });
+
+  it('encerra o autosave após persistir e permite criar uma versão do rascunho salvo', async () => {
+    reserve();
+    await mount();
+    presentation().update(changedPresentation());
+    const edited = presentation().plan;
+    const savedAt = '2026-10-01T12:00:00.000Z';
+    vi.mocked(patch).mockResolvedValue({ plan: { ...edited, updatedAt: savedAt }, savedAt });
+    vi.useFakeTimers();
+    harness.effects.at(-1)?.effect();
+    await vi.advanceTimersByTimeAsync(2400);
+    const nodes = render();
+    expect(presentation(nodes).dirty).toBe(false);
+    expect(button(nodes, 'Salvar alterações').props.disabled).toBe(false);
+    harness.effects.at(-1)?.effect();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(patch).toHaveBeenCalledTimes(1);
   });
 
   it('encerrar edição exige confirmação quando há alterações', async () => {

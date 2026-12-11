@@ -10,7 +10,7 @@ describe('prévia do modelo Stellantis', () => {
     const plan = structuredClone(demoSeed().plans[0]); plan.classification = 'C2';
     const html = renderToStaticMarkup(createElement(PresentationCover, { plan }));
     expect(html).toContain('cover-background.jpeg'); expect(html).toContain('stellantis-white.png');
-    expect(html).toContain(`${plan.name} – Project status`); expect(html).toContain('Internal (C2)');
+    expect(html).toContain(plan.name); expect(html).toContain('Internal (C2)');
     expect(html).not.toContain('Highly Confidential'); expect(html).not.toContain('Novo projeto');
   });
   it('prévia do cronograma tem tabela Next Steps e células vazias quando não há dados', () => {

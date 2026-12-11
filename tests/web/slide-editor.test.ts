@@ -5,11 +5,12 @@ import { demoSeed } from '../fixtures/demo-seed';
 import { defaultSlideScene, resolveSlideScene, saveSlideScene } from '../../shared/slide-scene';
 import { slideEditsSchema, validSlideImage } from '../../shared/slide-validation';
 import type { SlideElement, SlideScene } from '../../shared/slide-types';
+import { slideBoxLayer } from '../../shared/opr';
 import {
-  SlideCanvas, SlideEditor, changeSlideElement, deleteSlideElement, duplicateSlideElement,
-  layerSlideElement, alignSlideElement, changeSlideCell, slideGeometry, slidePointerGeometry,
+  SlideCanvas, SlideEditor, changeSlideElement, deleteSlideElement, duplicateSlideBox, duplicateSlideElement,
+  layerSlideElement, alignSlideElement, changeSlideCell, slideGeometry, slideBoxPointerGeometry, slidePointerGeometry,
   slideHistory, slideImageError, SLIDE_IMAGE_MAX_BYTES, type SlideHistory,
-  replaceSlideImage, slideKeyMovement, slideUploadIsCurrent,
+  replaceSlideImage, reorderSlideLayers, setSlideLayerVisibility, slideKeyMovement, slideUploadIsCurrent,
 } from '../../web/slide-editor';
 
 const plan = () => structuredClone(demoSeed().plans.find(item => item.document.components.length > 1)!);
@@ -23,6 +24,63 @@ const history = (scene = fixture()): SlideHistory => ({ present: scene, past: []
 const schemaAccepts = (scene: SlideScene) => slideEditsSchema.safeParse([{ slideId: scene.id, elements: scene.elements, removedIds: [], order: scene.elements.map(item => item.id) }]).success;
 
 describe('geometria e operações locais do editor visual', () => {
+  it('duplica as camadas da caixa com novos identificadores e conserva o grupo ao reabrir', () => {
+    const source = plan();
+    const base = defaultSlideScene(source, 'component:' + source.document.components[0].id);
+    const members = base.elements.filter(item => slideBoxLayer(item.id)?.id === 'schedule');
+    const copy = duplicateSlideBox(base, 'section-schedule-box', 'test')!;
+    const contents = copy.scene.elements.filter(item => slideBoxLayer(item.id)?.id === 'user-group-test');
+    expect(contents).toHaveLength(members.length);
+    expect(contents.find(item => item.type === 'status')).toMatchObject({ level: members.find(item => item.type === 'status')?.level });
+    const dx = contents[0].x - members[0].x, dy = contents[0].y - members[0].y;
+    contents.forEach((item, index) => expect(item).toEqual({
+      ...members[index], id: 'user-group-test-' + slideBoxLayer(members[index].id)?.part,
+      x: members[index].x + dx, y: members[index].y + dy,
+    }));
+    const saved = saveSlideScene({ reports: [] }, base, copy.scene);
+    expect(slideEditsSchema.safeParse(saved.slideEdits).success).toBe(true);
+    const reopened = resolveSlideScene(base, saved);
+    expect(reopened.elements.filter(item => slideBoxLayer(item.id)?.id === 'user-group-test')).toEqual(contents);
+    expect(duplicateSlideBox(reopened, copy.frameId, 'again')?.frameId).toBe('user-group-again-box');
+    expect(duplicateSlideBox(reopened, copy.frameId, 'test')).toBeUndefined();
+  });
+  it('move e redimensiona o fundo, o texto e o semáforo com a mesma transformação', () => {
+    const members: SlideElement[] = [
+      { id: 'section-box-box', type: 'shape', shape: 'rect', x: 100, y: 80, w: 200, h: 100 },
+      text({ id: 'section-box-title', x: 110, y: 90, w: 100, h: 20, size: 12 }),
+      { id: 'section-box-status', type: 'status', x: 220, y: 90, w: 70, h: 20, level: 1 },
+    ];
+    const rect = { width: 480, height: 270 };
+    expect(slideBoxPointerGeometry(members, 10, -5, rect)).toEqual(members.map(item => ({ ...item, x: item.x + 20, y: item.y - 10 })));
+    const scaled = slideBoxPointerGeometry(members, 50, 25, rect, 'se');
+    expect(scaled[0]).toMatchObject({ x: 100, y: 80, w: 300, h: 150 });
+    expect(scaled[1]).toMatchObject({ x: 115, y: 95, w: 150, h: 30, size: 18 });
+    expect(scaled[2]).toMatchObject({ x: 280, y: 95, w: 105, h: 30, level: 1 });
+    const clipped = slideBoxPointerGeometry(members, -1000, -1000, rect, 'nw');
+    expect(clipped[0].x + clipped[0].w).toBe(300);
+    expect(clipped[0].y + clipped[0].h).toBe(180);
+    expect(schemaAccepts({ ...fixture(), elements: clipped })).toBe(true);
+  });
+  it('salva a ordem e a visibilidade sem copiar o conteúdo automático do objeto', () => {
+    const base = fixture();
+    const ordered = reorderSlideLayers(base, ['text', 'status', 'table']);
+    const hidden = setSlideLayerVisibility(ordered, 'text', false);
+    expect(reorderSlideLayers(hidden, ['text', 'text', 'table'])).toBe(hidden);
+    expect(setSlideLayerVisibility(hidden, 'classification', false)).toBe(hidden);
+    const saved = saveSlideScene({ reports: [] }, base, hidden);
+    expect(saved.slideEdits?.[0]).toMatchObject({
+      order: ['table', 'status', 'text', 'classification'], hiddenIds: ['text'], elements: [],
+    });
+    expect(slideEditsSchema.safeParse(saved.slideEdits).success).toBe(true);
+    const reloaded = resolveSlideScene(base, saved);
+    const html = renderToStaticMarkup(createElement(SlideCanvas, { plan: plan(), scene: reloaded, editing: false }));
+    expect(html).not.toContain('data-slide-object="text"');
+    expect(html).toContain('data-slide-object="classification"');
+    const shown = setSlideLayerVisibility(reloaded, 'text', true);
+    expect(saveSlideScene(saved, base, shown).slideEdits?.[0]?.hiddenIds).toBeUndefined();
+    expect(shown.elements.map(item => item.id)).toEqual(['table', 'status', 'text', 'classification']);
+  });
+
   it('escala movimento pelo retângulo efetivo em 50%, 100%, 150% e escala desigual', () => {
     for (const scale of [.5, 1, 1.5]) expect(slidePointerGeometry(text(), 12 * scale, -6 * scale, { width: 960 * scale, height: 540 * scale })).toMatchObject({ x: 112, y: 74, w: 200, h: 60 });
     expect(slidePointerGeometry(text(), 10, 10, { width: 480, height: 180 })).toMatchObject({ x: 120, y: 110 });
@@ -150,7 +208,7 @@ describe('geometria e operações locais do editor visual', () => {
     p.document.components.push({ id: 'added', name: 'Novo componente', order: 50 });
     const refreshed = resolveSlideScene(defaultSlideScene(p, 'cover'), saved);
     expect(refreshed.elements.find(item => item.id === 'cover-title')?.text).toBe('Título personalizado');
-    expect(refreshed.elements.find(item => item.id === 'cover-subtitle')?.text).toContain(`${p.document.components.length} componente(s)`);
+    expect(refreshed.elements.find(item => item.id === 'cover-subtitle')?.text).toBe(p.document.meta.responsible);
     expect(before.document.presentation).toEqual(p.document.presentation);
   });
 });
@@ -284,16 +342,21 @@ describe('mídia e renderização SSR sem DOM', () => {
   it('expõe ferramentas nomeadas e não chama ações durante SSR', () => {
     const change = vi.fn(), reset = vi.fn();
     const html = renderToStaticMarkup(createElement(SlideEditor, { plan: plan(), scene: fixture(), editing: true, onChange: change, onReset: reset }));
-    for (const name of ['Editor visual de slides', 'Desfazer', 'Refazer', 'Inserir imagem local PNG ou JPEG', 'Inserir forma', 'Zoom do slide', 'Propriedades do slide']) expect(html).toContain(`aria-label="${name}"`);
-    expect(html).toContain('min="50"'); expect(html).toContain('max="150"'); expect(html).toContain('Restaurar slide');
+    for (const name of ['Editor visual de slides', 'Desfazer', 'Refazer', 'Inserir imagem local PNG ou JPEG', 'Inserir linha', 'Inserir retângulo', 'Inserir elipse', 'Inserir tabela', 'Nível de zoom', 'Seleção por área', 'Conectar dependências', 'Painel lateral']) expect(html).toContain(`aria-label="${name}"`);
+    expect(html).toContain('aria-label="Ocultar painel lateral"');
+    expect(html).not.toContain('Cor de fundo do slide');
+    expect(html).not.toContain('role="tab"');
+    expect(html).toContain('Linha pontilhada'); expect(html).toContain('Linha com seta'); expect(html).toContain('Restaurar slide');
     expect(html.match(/<button[^>]*aria-label="Protegido: Texto classification"[^>]*>/)?.[0]).toContain('disabled=""');
     expect(change).not.toHaveBeenCalled(); expect(reset).not.toHaveBeenCalled();
   });
 
   it('modo leitura desabilita mutações e omite seleção e edição inline', () => {
     const html = renderToStaticMarkup(createElement(SlideEditor, { plan: plan(), scene: fixture(), editing: false, onChange: vi.fn(), onReset: vi.fn() }));
-    expect(html).toContain('Modo leitura'); expect(html).toContain('<fieldset disabled=""');
-    expect(html).toContain('aria-label="Inserir forma" disabled=""'); expect(html).not.toContain('is-selectable');
+    expect(html).toContain('Modo leitura');
+    expect(html.match(/<button[^>]*aria-label="Selecionar: Texto text"[^>]*>/)?.[0]).toContain('disabled=""');
+    expect(html.match(/<button[^>]*aria-label="Inserir retângulo"[^>]*>/)?.[0]).toContain('disabled=""');
+    expect(html).not.toContain('is-selectable');
     const optional = renderToStaticMarkup(createElement(SlideCanvas, { plan: plan(), scene: fixture(), editing: true }));
     expect(optional).not.toContain('is-selectable');
   });

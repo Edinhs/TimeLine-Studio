@@ -15,6 +15,8 @@ const element=z.object({
   font:z.string().regex(/^[A-Za-z0-9 ._-]{1,40}$/).optional(),
   bold:z.boolean().optional(),italic:z.boolean().optional(),underline:z.boolean().optional(),align:z.enum(['l','ctr','r']).optional(),
   color:color.optional(),fill:color.optional(),stroke:color.optional(),shape:z.enum(['rect','roundRect','ellipse','line']).optional(),
+  lineStyle:z.enum(['solid','dotted']).optional(),arrow:z.boolean().optional(),
+  connection:z.object({from:id,to:id}).strict().optional(),
   asset:z.enum(['cover-background','wordmark','brand']).optional(),src:z.string().max(600000).refine(validSlideImage,'Use PNG/JPEG local de até 400 KB.').optional(),
   componentId:id.optional(),rows:z.array(z.array(z.string().max(3000)).min(1).max(10)).min(1).max(20).optional(),
   level:z.number().int().min(-1).max(2).optional(),label:z.string().max(100).optional(),locked:z.boolean().optional(),
@@ -23,12 +25,13 @@ const element=z.object({
   if(e.type==='image' && (!e.src&&!e.asset||!!e.src&&!!e.asset))ctx.addIssue({code:'custom',message:'Informe uma imagem local ou recurso do modelo.'});
   if(e.type==='text' && e.text===undefined)ctx.addIssue({code:'custom',message:'Informe o texto.'});
   if(e.type==='shape' && !e.shape)ctx.addIssue({code:'custom',message:'Informe a forma.'});
+  if(e.connection && (e.type!=='shape'||e.shape!=='line'||e.connection.from===e.connection.to||[e.connection.from,e.connection.to].includes(e.id)))ctx.addIssue({code:'custom',message:'Informe dois objetos diferentes para a conexão.'});
   if(e.type==='table' && (!e.rows||e.rows.some(row=>row.length!==e.rows![0].length)))ctx.addIssue({code:'custom',message:'Revise as células da tabela.'});
   if(['timeline','table','status'].includes(e.type)&&e.rotation)ctx.addIssue({code:'custom',message:'Rotação disponível para textos, imagens e formas.'});
   if(e.type!=='timeline'&&e.componentId)ctx.addIssue({code:'custom',message:'Referência de componente somente no cronograma.'});
 });
 const unique=(values:string[])=>new Set(values).size===values.length;
-export const slideEditsSchema=z.array(z.object({slideId:id,background:color.optional(),elements:z.array(element).max(200).refine(values=>unique(values.map(e=>e.id)),'Objetos duplicados.'),removedIds:z.array(id).max(200).refine(unique),order:z.array(id).max(200).refine(unique)}).strict()).max(502).refine(values=>unique(values.map(e=>e.slideId)),'Slides duplicados.');
+export const slideEditsSchema=z.array(z.object({slideId:id,background:color.optional(),elements:z.array(element).max(200).refine(values=>unique(values.map(e=>e.id)),'Objetos duplicados.'),removedIds:z.array(id).max(200).refine(unique),hiddenIds:z.array(id).max(200).refine(unique).optional(),order:z.array(id).max(200).refine(unique)}).strict()).max(502).refine(values=>unique(values.map(e=>e.slideId)),'Slides duplicados.');
 
 export function slideEditsError(document:PlanDocument):string|undefined {
   if(document.presentation?.slideEdits===undefined)return;

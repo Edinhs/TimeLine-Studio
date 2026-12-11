@@ -2,7 +2,6 @@ import { t } from './i18n';
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { SlideElement } from '../shared/slide-types';
-import './slide-context-popover.css';
 
 export interface SlideContextPopoverProps {
   element: SlideElement;

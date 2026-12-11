@@ -5,7 +5,7 @@ import { demoSeed } from '../fixtures/demo-seed';
 import { PdpBuilder,type BuilderSelection } from '../../web/pdp-builder';
 import { DurationInfo } from '../../web/duration-info';
 import { TimelineSvg } from '../../web/timeline';
-import { AnchorInput } from '../../web/workspace';
+import { AnchorInput } from '../../web/anchor-input';
 import { LEGEND_STATUSES, MARKER_COLORS, MILESTONE_LINE_COLORS } from '../../shared/presentation';
 
 const fixture=()=>structuredClone(demoSeed().plans[0]);

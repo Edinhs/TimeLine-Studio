@@ -95,7 +95,7 @@ export function PdpBuilder({ plan, selection, editable, onPreview, onDone, Ancho
           <Field label={t("Início do cronograma")}><DateInput label={t("Início do cronograma")} disabled={!editable} required value={value.document.meta.chartStart} onChange={date=>meta('chartStart',date)}/></Field>
           <Field label={t("Fim do cronograma")}><DateInput label={t("Fim do cronograma")} disabled={!editable} required value={value.document.meta.chartEnd} onChange={date=>meta('chartEnd',date)}/></Field>
           <DurationInfo label={t("Duração do cronograma")} start={value.document.meta.chartStart} end={value.document.meta.chartEnd}/>
-          <Field label={t("Modelo do eixo")}><select disabled={!editable} value={value.document.meta.axisMode} onChange={e=>meta('axisMode',e.target.value)}><option value="month">{t("Ano → Mês")}</option><option value="week">{t("Ano → Semana")}</option></select></Field>
+          <Field label={t("Modelo do eixo")}><select disabled={!editable} value={value.document.meta.axisMode} onChange={e=>meta('axisMode',e.target.value)}><option value="month">{t("Ano → Mês")}</option><option value="quarter">{t("Ano → Q")}</option><option value="week">{t("Ano → Semana")}</option></select></Field>
           <Field label={t("Hoje")} hint={t("Vazio acompanha a data atual.")}><DateInput label={t("Hoje")} disabled={!editable} value={value.document.meta.todayDate||''} onChange={date=>meta('todayDate',date||undefined)}/></Field>
           <Field label={t("Linha Today")} full><select disabled={!editable} value={value.document.meta.showTodayLine?'show':'hide'} onChange={e=>meta('showTodayLine',e.target.value==='show')}><option value="show">{t("Mostrar")}</option><option value="hide">{t("Ocultar")}</option></select></Field>
         </Section>

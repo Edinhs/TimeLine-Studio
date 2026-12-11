@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { demoSeed } from '../fixtures/demo-seed';
 import { blankDocument, validateDocument } from '../../server/domain';
-import { applyMilestonePreset, editPlanMilestone, LIGHT_RESKIN_MILESTONES, milestoneDateChanges, milestonePresetRows, presetCandidates, synchronizePlanSop } from '../../shared/milestone-presets';
+import { applyEditableMilestonePreset, applyMilestonePreset, editableMilestoneRows, editPlanMilestone, LIGHT_RESKIN_MILESTONES, milestoneDateChanges, milestonePresetRows, presetCandidates, synchronizePlanSop } from '../../shared/milestone-presets';
 import { resolveAnchor } from '../../shared/time';
 import type { Plan } from '../../shared/types';
 
@@ -77,5 +77,44 @@ describe('modelo Light Reskin PDP', () => {
     const next = applyMilestonePreset(plan, '2028-03-01', rows);
     expect(next.document.events.map(event => event.code)).toEqual(['SOPM', 'X3']);
     expect(LIGHT_RESKIN_MILESTONES).toHaveLength(11);
+  });
+
+  it('editableMilestoneRows e applyEditableMilestonePreset suportam data manual, adição, edição de estilo e exclusão', () => {
+    const base = fixture();
+    const initial = applyMilestonePreset(base, '2028-03-01', rowsFor(base));
+    const rows = editableMilestoneRows(initial, () => `custom-${++sequence}`);
+    expect(rows.length).toBeGreaterThanOrEqual(11);
+
+    const x2 = rows.find(r => r.code === 'X2')!;
+    x2.dateMode = 'manual';
+    x2.manualDate = '2027-12-15';
+    x2.kind = 'review';
+    x2.lineColor = '#0F766E';
+
+    const x3 = rows.find(r => r.code === 'X3')!;
+    x3.deleted = true;
+
+    rows.push({
+      code: 'CUSTOM-TEST',
+      label: 'Design Freeze',
+      weeks: 0,
+      apply: true,
+      targetId: '',
+      newId: 'custom-freeze',
+      dateMode: 'manual',
+      manualDate: '2027-08-10',
+      kind: 'style_event',
+      lineColor: '#7C3AED',
+      isCustom: true,
+    });
+
+    const updated = applyEditableMilestonePreset(initial, '2028-03-01', rows);
+    expect(updated.document.events.some(e => e.code === 'X3')).toBe(false);
+    const updatedX2 = updated.document.events.find(e => e.code === 'X2')!;
+    expect(updatedX2.when).toEqual({ kind: 'absolute', date: '2027-12-15' });
+    expect(updatedX2.kind).toBe('review');
+    expect(updatedX2.lineColor).toBe('#0F766E');
+    const customEv = updated.document.events.find(e => e.id === 'custom-freeze')!;
+    expect(customEv).toMatchObject({ label: 'Design Freeze', kind: 'style_event', lineColor: '#7C3AED', when: { kind: 'absolute', date: '2027-08-10' } });
   });
 });

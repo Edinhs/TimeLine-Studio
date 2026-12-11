@@ -161,8 +161,8 @@ describe('faixa protegida de rótulos no cronograma exportado', () => {
     const deck = await JSZip.loadAsync(createExportBytes(plan, 'pptx'));
     const full = await deck.file('ppt/slides/slide1.xml')!.async('string');
     expect(full).toContain('<a:t>Today</a:t>'); expect(full).toContain('<a:t>Novo componente</a:t>');
-    expect(full).toContain('val="C5D2F2"'); expect(full).toContain('val="E1E8F8"'); expect(full).toContain('val="80899D"'); expect(full).toContain('<a:custGeom>');
-    const activityText = full.match(/<p:sp>[\s\S]*?<\/p:sp>/g)!.find(shape => /<a:t>Validação/.test(shape))!;
+    expect(full).toContain('val="C5D2F2"'); expect(full).toContain('val="152D83"'); expect(full).toContain('<a:custGeom>');
+    const activityText = full.match(/<p:sp>[\s\S]*?<\/p:sp>/g)!.find(shape => /<a:t>Validação/.test(shape) && shape.includes('<a:pPr algn="ctr"/>'))!;
     expect(activityText).toContain('<a:pPr algn="ctr"/>');
     expect(activityText).toMatch(/<a:rPr[^>]*b="1"/); expect(activityText).toContain('<a:srgbClr val="28364A"/>');
     const opr = await JSZip.loadAsync(createOPRBytes(plan));

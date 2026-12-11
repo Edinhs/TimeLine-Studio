@@ -3,15 +3,18 @@ import { PRODUCT_NAME } from '../shared/brand';
 import { resolveAnchor } from '../shared/time';
 import { LEGEND_STATUSES, legendSettings, milestoneLineColor } from '../shared/presentation';
 import { ICON_OPTIONS, ICON_PATHS } from '../shared/activity-icons';
-import { presentationPages, formatReportDate } from '../shared/opr';
+import { presentationPages, formatReportDate, slideBoxLayer, reportBoxStatusScale } from '../shared/opr';
 import type { PresentationSources } from '../shared/opr-types';
-import { defaultSlideScene, presentationSlideScene } from '../shared/slide-scene';
+import { defaultSlideScene, isSlideElementVisible, presentationSlideScene } from '../shared/slide-scene';
+import { slideConnection } from '../shared/slide-connection';
 import type { Locale } from '../shared/locale';
 import { presentationText as copy, presentationClassification, presentationFooter, PRESENTATION_MONTHS } from '../shared/presentation-language';
 import type { SlideElement } from '../shared/slide-types';
-import { PRESENTATION_STYLE, coverTitleFontSize, presentationNextSteps, presentationSettings, presentationStepRows } from '../shared/presentation-layout';
+import { PRESENTATION_STYLE, coverTitleFontSize, fitPresentationGraphic, presentationNextSteps, presentationResponsible, presentationSettings, presentationStepRows } from '../shared/presentation-layout';
 import presentationTemplate from './presentation-template.json';
 import * as Legacy from './legacy-engine.mjs';
+import { buildStudioDisplayList, injectStudioSvgImages } from './studio-export';
+export { buildStudioDisplayList } from './studio-export';
 
 // The legacy engine has a stable JSON API, independently from the new storage model.
 const engine = Legacy as unknown as Record<string, (...args: any[]) => any>;
@@ -89,7 +92,7 @@ export function timelineDisplayList(p: any, compact = false, componentId?: strin
   const yYear = compact ? 8 : t.TITLE_H + 13;
   const monthSlots = dl.prims.filter(q => q.k === 'text' && q.y === yMonth && !String(q.s).startsWith('Week'));
   const calendar = engine.monthList(p.project.chart_start, p.project.chart_end);
-  if (p.project.axis_mode !== 'week') monthSlots.forEach((q, index) => { if (calendar[index]) q.s = compact ? months[calendar[index].m][0].toUpperCase() : months[calendar[index].m]; });
+  if (p.project.axis_mode !== 'week' && p.project.axis_mode !== 'quarter') monthSlots.forEach((q, index) => { if (calendar[index]) q.s = compact ? months[calendar[index].m][0].toUpperCase() : months[calendar[index].m]; });
   const legendY = t.TITLE_H + t.YEAR_H + t.MONTH_H + 8;
   const legendBox = compact ? undefined : dl.prims.find(q => q.k === 'rect' && q.x === t.PAD + 4 && q.y === legendY && q.rx === 2);
   const legend = p.project.legend;
@@ -125,31 +128,21 @@ export function timelineDisplayList(p: any, compact = false, componentId?: strin
   }
   return dl;
 }
-function exportDisplayList(p: any): DisplayList {
-  const dl = timelineDisplayList(p);
-  dl.prims.push({ k: 'text', x: dl.width - 10, y: dl.height - 3, s: p.project.classification + ' · ' + PRODUCT_NAME, size: 7, fill: '#243782', anchor: 'end' });
-  return dl;
-}
 export function timelineSVG(plan: Plan, compact = false, componentId?: string, locale?: Locale): string {
+  if (!compact) return studioSVG(plan, locale);
   const legacy = toLegacyPlan(plan, locale);
-  return engine.toSVG(compact ? timelineDisplayList(legacy, true, componentId) : exportDisplayList(legacy));
+  return engine.toSVG(timelineDisplayList(legacy, true, componentId));
+}
+function studioSVG(plan: Plan, locale?: Locale): string {
+  return injectStudioSvgImages(engine.toSVG(buildStudioDisplayList(plan, locale)), plan);
 }
 
-/** Spread the compact schedule across the report header without stretching type. */
-export function reportTimelineDisplayList(p: any, componentId: string): DisplayList {
-  const dl = timelineDisplayList(p, true, componentId);
-  const box = PRESENTATION_STYLE.report.timeline;
-  const width = Math.max(dl.width, dl.height * box.w / box.h), stretch = width / dl.width;
-  return { ...dl, width, prims: dl.prims.map(primitive => {
-    const next = { ...primitive };
-    for (const key of ['x', 'x1', 'x2', 'w']) if (typeof next[key] === 'number') next[key] *= stretch;
-    if (next.pts) next.pts = next.pts.map(([x, y]: number[]) => [x * stretch, y]);
-    return next;
-  }) };
+export function reportTimelineDisplayList(plan: Plan, componentId: string, locale?: Locale): DisplayList {
+  return buildStudioDisplayList(plan, locale, componentId);
 }
 
 export function reportTimelineSVG(plan: Plan, componentId: string, locale?: Locale): string {
-  return engine.toSVG(reportTimelineDisplayList(toLegacyPlan(plan, locale), componentId));
+  return engine.toSVG(reportTimelineDisplayList(plan, componentId, locale));
 }
 
 function filename(plan: Plan) { return plan.name.normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g, '-').slice(0, 90) || 'argus-plano'; }
@@ -159,8 +152,8 @@ function download(blob: Blob, name: string) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-async function raster(dl: DisplayList): Promise<Uint8Array> {
-  const url = URL.createObjectURL(new Blob([engine.toSVG(dl)], { type: 'image/svg+xml' }));
+async function raster(dl: DisplayList, svgOverride?: string): Promise<Uint8Array> {
+  const url = URL.createObjectURL(new Blob([svgOverride || engine.toSVG(dl)], { type: 'image/svg+xml' }));
   try {
     const image = new Image(); image.src = url; await image.decode();
     const canvas = document.createElement('canvas'); const scale = Math.min(2, 12000 / dl.width, 8000 / dl.height);
@@ -171,7 +164,7 @@ async function raster(dl: DisplayList): Promise<Uint8Array> {
     return new Uint8Array(await blob.arrayBuffer());
   } finally { URL.revokeObjectURL(url); }
 }
-function dlElements(dl: DisplayList, box = { x: 30, y: 75, w: 900, h: 425 }, centered = false): any[] {
+function dlElements(dl: DisplayList, box = { x: 30, y: 75, w: 900, h: 425 }, centered = false, report = false): any[] {
   const scale = Math.min(box.w / dl.width, box.h / dl.height);
   // Match SVG's xMidYMid meet for live presentation previews; legacy callers keep their origin.
   const left = box.x + (centered ? (box.w - dl.width * scale) / 2 : 0);
@@ -181,11 +174,12 @@ function dlElements(dl: DisplayList, box = { x: 30, y: 75, w: 900, h: 425 }, cen
     const base = { id: 'p' + i + '-' + box.x + '-' + box.y, z: i };
     if (p.k === 'text') {
       const w = Math.max(10, String(p.s).length * p.size * 0.7 * scale + 6), h = p.size * scale * 1.8;
-      return { ...base, type: 'text', x: x(p.x) - (p.anchor === 'middle' ? w / 2 : p.anchor === 'end' ? w : 0), y: y(p.y) - p.size * scale * 1.1,
+      return { ...base, type: 'text', timelineText: report, x: x(p.x) - (p.anchor === 'middle' ? w / 2 : p.anchor === 'end' ? w : 0), y: y(p.y) - p.size * scale * 1.1,
         w, h, text: String(p.s), size: p.size * scale, bold: !!p.weight, color: p.fill, align: p.anchor === 'middle' ? 'ctr' : p.anchor === 'end' ? 'r' : 'l' };
     }
     if (p.k === 'rect') return { ...base, type: 'shape', shape: p.rx ? 'roundRect' : 'rect', x: x(p.x), y: y(p.y), w: p.w * scale, h: p.h * scale, fill: p.fill, stroke: p.stroke };
-    if (p.k === 'line') return { ...base, type: 'shape', shape: 'line', x: x(Math.min(p.x1, p.x2)), y: y(Math.min(p.y1, p.y2)), w: Math.max(centered ? 0 : .1, Math.abs(p.x2 - p.x1) * scale), h: Math.max(centered ? 0 : .1, Math.abs(p.y2 - p.y1) * scale), stroke: p.stroke, dash: p.dash };
+    if (p.k === 'line') return { ...base, type: 'shape', shape: 'line', x: x(Math.min(p.x1, p.x2)), y: y(Math.min(p.y1, p.y2)), w: Math.max(centered ? 0 : .1, Math.abs(p.x2 - p.x1) * scale), h: Math.max(centered ? 0 : .1, Math.abs(p.y2 - p.y1) * scale), stroke: p.stroke, dash: p.dash,
+      lineStyle: p.lineStyle, flipV: Boolean(p.lineStyle && (p.x2 - p.x1) * (p.y2 - p.y1) < 0) };
     if (p.k === 'poly') {
       const xs = p.pts.map((q: number[]) => q[0]), ys = p.pts.map((q: number[]) => q[1]);
       const left = Math.min(...xs), top = Math.min(...ys);
@@ -255,13 +249,14 @@ function localizedXlsx(p: any, png: Uint8Array | null, width: number, height: nu
   return engine.zipStore(files);
 }
 export function createExportBytes(plan: Plan, format: Exclude<ExportFormat, 'png'>, locale?: Locale): Uint8Array {
-  const p = toLegacyPlan(plan, format === 'json' ? undefined : locale), dl = exportDisplayList(p);
+  const p = toLegacyPlan(plan, format === 'json' ? undefined : locale);
+  const dl = buildStudioDisplayList(plan, locale);
   if (format === 'json') return new TextEncoder().encode(JSON.stringify(p, null, 2));
   if (format === 'csv') {
     const rows = [[copy('component', locale), copy('activity', locale), copy('start', locale), copy('end', locale), copy('status', locale)], ...p.activities.map((a: any) => [p.components.find((c: any) => c.id === a.component_id)?.name, a.name, a.start, a.end, a.status])];
     return new TextEncoder().encode('\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'));
   }
-  if (format === 'svg') return new TextEncoder().encode(engine.toSVG(dl));
+  if (format === 'svg') return new TextEncoder().encode(studioSVG(plan, locale));
   if (format === 'pdf') return engine.buildPDF(p, dl, 'a3l');
   if (format === 'xlsx') return localizedXlsx(p, null, 0, 0);
   p.project.deck = { slides: [{ id: 'pdp', elements: [
@@ -272,8 +267,12 @@ export function createExportBytes(plan: Plan, format: Exclude<ExportFormat, 'png
 
 export async function exportPlan(plan: Plan, format: ExportFormat, locale?: Locale): Promise<void> {
   const mime: Record<ExportFormat, string> = { json: 'application/json', csv: 'text/csv;charset=utf-8', svg: 'image/svg+xml', png: 'image/png', pdf: 'application/pdf', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' };
-  const p = toLegacyPlan(plan, locale), dl = exportDisplayList(p);
-  const value = format === 'png' ? await raster(dl) : format === 'xlsx' ? localizedXlsx(p, await raster(dl), dl.width * 2, dl.height * 2) : createExportBytes(plan, format, locale);
+  const p = toLegacyPlan(plan, locale), dl = buildStudioDisplayList(plan, locale);
+  const value = format === 'png'
+    ? await raster(dl, studioSVG(plan, locale))
+    : format === 'xlsx'
+      ? localizedXlsx(p, await raster(dl, studioSVG(plan, locale)), dl.width * 2, dl.height * 2)
+      : createExportBytes(plan, format, locale);
   download(bytesBlob(value, mime[format]), filename(plan) + '.' + format);
 }
 
@@ -329,20 +328,23 @@ function reportImage(uri: string): { bytes: Uint8Array; ratio: number } {
 }
 
 /** Shared scene geometry for component reports and customised slides. */
-function visualSlide(plan: Plan, slideId: string, p: any, sources: PresentationSources, media: Map<string, Uint8Array>): any {
+function visualSlide(plan: Plan, slideId: string, sources: PresentationSources, media: Map<string, Uint8Array>): any {
   const generated = defaultSlideScene(plan, slideId, sources);
   const scene = presentationSlideScene(plan, slideId, sources);
   const provenance = new Set(generated.elements.filter(element => element.locked).map(element => element.id));
   // A user-created `locked` flag must not place a new layer above plan provenance.
-  const ordered = [...scene.elements.filter(element => !provenance.has(element.id)),
-    ...scene.elements.filter(element => provenance.has(element.id))];
+  const visible = scene.elements.filter(isSlideElementVisible);
+  const ordered = [...visible.filter(element => !provenance.has(element.id)),
+    ...visible.filter(element => provenance.has(element.id))];
   const componentId = slideId.startsWith('component:') ? slideId.slice(10) : undefined;
   const editedIds = new Set(plan.document.presentation?.slideEdits?.find(edit => edit.slideId === slideId)?.elements.map(element => element.id));
-  const elements = ordered.map((element: SlideElement, index) => {
+  const objects = new Map(visible.map(element => [element.id, element]));
+  const elements = ordered.map(element => slideConnection(element, objects)).filter(element => element !== undefined).map((element: SlideElement, index) => {
     if (['timeline', 'table', 'status'].includes(element.type) && element.rotation)
       throw new Error('Cronogramas, tabelas e semáforos não permitem rotação.');
     // Media IDs are deck-wide in the legacy engine; scene IDs are only slide-wide.
     const id = `visual-${slideId}-${index}`, base = { ...element, id, z: index, visual: true,
+      levelLine: element.shape === 'line' && Boolean(element.lineStyle || element.arrow),
       autoFit: element.type === 'text' && element.id.endsWith('-content') && !editedIds.has(element.id),
       font: element.font || 'Arial', color: element.color || '#172554' };
     if (element.type === 'image') {
@@ -362,8 +364,9 @@ function visualSlide(plan: Plan, slideId: string, p: any, sources: PresentationS
         throw new Error('O cronograma deve pertencer ao componente deste slide.');
       if (componentId === undefined && (slideId !== 'overview' || element.componentId !== undefined))
         throw new Error('Cronograma geral permitido somente no overview.');
-      const dl = componentId === undefined ? exportDisplayList(p) : reportTimelineDisplayList(p, componentId);
-      return { ...base, type: 'group', elements: dlElements(dl, element, true)
+      const dl = componentId === undefined ? buildStudioDisplayList(plan, sources.locale) : reportTimelineDisplayList(plan, componentId, sources.locale);
+      const bounds = componentId === undefined ? element : fitPresentationGraphic(element, dl);
+      return { ...base, ...bounds, type: 'group', elements: dlElements(dl, bounds, true, componentId !== undefined)
         .map((child, i) => ({ ...child, id: `${id}-primitive-${i}`, z: i })) };
     }
     if (element.type === 'table') {
@@ -378,7 +381,10 @@ function visualSlide(plan: Plan, slideId: string, p: any, sources: PresentationS
       }
       return { ...base, type: 'group', elements: children };
     }
-    if (element.type === 'status') return { ...base, type: 'group', elements: [{ ...base, id: `${id}-lights`, rotation: 0, slots: 3 }] };
+    if (element.type === 'status') return { ...base, type: 'group', elements: [{
+      ...base, id: `${id}-lights`, rotation: 0, slots: 3,
+      lightScale: slideBoxLayer(element.id)?.part === 'status' ? reportBoxStatusScale(element) : 1,
+    }] };
     return base;
   });
   return { id: slideId, bg: scene.background, elements };
@@ -404,7 +410,7 @@ export function createPresentationBytes(plan: Plan, componentId?: string, source
       { id: 'cover-brand', type: 'image', ...style.cover.brand },
       { id: 'cover-signature', type: 'image', ...style.cover.signature },
       { id: 'cover-title', type: 'text', ...style.cover.title, text: settings.title, size: coverTitleFontSize(plan, locale), bold: true, color: '#FFFFFF' },
-      { id: 'cover-subtitle', type: 'text', ...style.cover.subtitle, text: `One Page Report · ${pages.length} ${copy('components', locale)}`, size: 16 * fontScale, color: '#FFFFFF' },
+      { id: 'cover-subtitle', type: 'text', ...style.cover.subtitle, text: presentationResponsible(plan, locale, sources.responsibleName), size: 16 * fontScale, color: '#FFFFFF' },
       { id: 'cover-footer', type: 'text', ...style.cover.footer,
         text: `${classification} · ${footer}`,
         size: 8 * fontScale, color: '#FFFFFF' },
@@ -414,7 +420,7 @@ export function createPresentationBytes(plan: Plan, componentId?: string, source
     const table = style.overview.table, excess = Math.max(0, presentationNextSteps(plan).length - 4);
     const elements: any[] = [
       { id: 'overview-title', type: 'text', ...style.overview.title, text: copy('overview', locale), size: 26 * fontScale, bold: true, color: accent },
-      ...dlElements(exportDisplayList(p), style.overview.timeline, true).map(element => ({ ...element, id: `overview-${element.id}`, z: 0 })),
+      ...dlElements(buildStudioDisplayList(plan, locale), style.overview.timeline, true).map(element => ({ ...element, id: `overview-${element.id}`, z: 0 })),
       { id: 'overview-next-steps', type: 'table', ...table, rows: presentationStepRows(plan, locale), header: true },
       { id: 'overview-footer', type: 'text', x: table.x, y: 510, w: table.w, h: 27,
         text: `${footer} · ${classification}${excess ? `\n+ ${excess} ${copy('excess', locale)}` : ''}`,
@@ -427,7 +433,7 @@ export function createPresentationBytes(plan: Plan, componentId?: string, source
       x: table.x + table.w * column / 4, y: table.y, w: 0, h: table.h, stroke: '#000000' });
     slides.push({ id: 'presentation-overview', elements });
   }
-  for (const page of pages) slides.push(visualSlide(plan, `component:${page.componentId}`, p, sources, media));
+  for (const page of pages) slides.push(visualSlide(plan, `component:${page.componentId}`, sources, media));
   const sceneIds = [
     ...(componentId === undefined && settings.includeCover ? ['cover'] : []),
     ...(componentId === undefined && settings.includeOverview ? ['overview'] : []),
@@ -435,7 +441,7 @@ export function createPresentationBytes(plan: Plan, componentId?: string, source
   ];
   p.project.deck = { theme: { accent, font: style.font }, slides: slides.map((slide, index) =>
     !sceneIds[index].startsWith('component:') && options?.slideEdits?.some(edit => edit.slideId === sceneIds[index])
-      ? visualSlide(plan, sceneIds[index], p, sources, media) : slide) };
+      ? visualSlide(plan, sceneIds[index], sources, media) : slide) };
   return presentationBytes(p, media);
 }
 

@@ -1,4 +1,4 @@
-import type { Plan, PlanDocument, TimelineEvent } from './types.js';
+import type { Anchor, Plan, PlanDocument, TimelineEvent } from './types.js';
 import { isIsoDate, resolveAnchor } from './time.js';
 
 export const LIGHT_RESKIN_MILESTONES = [
@@ -66,6 +66,12 @@ export interface MilestonePresetRow {
   apply: boolean;
   targetId: string;
   newId: string;
+  dateMode?: 'sop' | 'manual';
+  manualDate?: string;
+  kind?: TimelineEvent['kind'];
+  lineColor?: string;
+  deleted?: boolean;
+  isCustom?: boolean;
 }
 export function milestonePresetRows(plan: Plan, makeId: () => string): MilestonePresetRow[] {
   return LIGHT_RESKIN_MILESTONES.map(item => {
@@ -73,6 +79,52 @@ export function milestonePresetRows(plan: Plan, makeId: () => string): Milestone
     return { code: item.code, label: matches.length === 1 ? matches[0].label : item.label, weeks: item.weeks,
       apply: item.code === 'SOPM' || matches.length === 0, targetId: matches.length === 1 ? matches[0].id : '', newId: makeId() };
   });
+}
+export function editableMilestoneRows(plan: Plan, makeId: () => string): MilestonePresetRow[] {
+  const matchedIds = new Set<string>();
+  const rows: MilestonePresetRow[] = LIGHT_RESKIN_MILESTONES.map(item => {
+    const matches = presetCandidates(plan.document, item.code);
+    for (const m of matches) matchedIds.add(m.id);
+    const existing = matches.length === 1 ? matches[0] : undefined;
+    let resolved = '';
+    if (existing) {
+      try { resolved = resolveAnchor(existing.when, plan.document, plan.sopDate); } catch { resolved = ''; }
+    }
+    const isManual = !!existing && existing.when.kind === 'absolute' && item.code !== 'SOPM';
+    const isSopAnchor = !!existing && existing.when.kind === 'sop' && existing.when.weeks <= 0;
+    return {
+      code: item.code,
+      label: existing ? existing.label : item.label,
+      weeks: isSopAnchor ? Math.abs(existing!.when.kind === 'sop' ? existing!.when.weeks : 0) : item.weeks,
+      apply: item.code === 'SOPM' || matches.length === 0 || !!existing,
+      targetId: existing ? existing.id : '',
+      newId: existing ? existing.id : makeId(),
+      dateMode: isManual ? 'manual' : 'sop',
+      manualDate: resolved || undefined,
+      kind: existing?.kind || 'milestone',
+      lineColor: existing?.lineColor,
+    };
+  });
+  for (const ev of plan.document.events) {
+    if (matchedIds.has(ev.id) || isSopMilestone(ev)) continue;
+    let resolved = '';
+    try { resolved = resolveAnchor(ev.when, plan.document, plan.sopDate); } catch { resolved = ''; }
+    const isSopAnchor = ev.when.kind === 'sop' && ev.when.weeks <= 0;
+    rows.push({
+      code: ev.code || `CUSTOM-${ev.id}`,
+      label: ev.label,
+      weeks: isSopAnchor && ev.when.kind === 'sop' ? Math.abs(ev.when.weeks) : 0,
+      apply: true,
+      targetId: ev.id,
+      newId: ev.id,
+      dateMode: isSopAnchor ? 'sop' : 'manual',
+      manualDate: resolved || undefined,
+      kind: ev.kind,
+      lineColor: ev.lineColor,
+      isCustom: true,
+    });
+  }
+  return rows;
 }
 
 export interface MilestoneDateChange { kind: 'event' | 'activity-start' | 'activity-end' | 'marker' | 'icon'; id: string; label: string; before: string; after: string }
@@ -122,6 +174,91 @@ export function applyMilestonePreset(plan: Plan, sopDate: string, rows: Mileston
       label: row.label.trim(), kind: 'milestone', when: definition.code === 'SOPM' ? { kind: 'absolute', date: sopDate } : { kind: 'sop', weeks: -row.weeks } };
     if (existing) Object.assign(existing, event); else next.document.events.push(event);
   }
+  next = synchronizePlanSop(next, sopDate);
+  if (next.document.events.length > 500) throw new Error('O plano excede o limite de 500 marcos.');
+  return next;
+}
+
+function hasEventDependents(doc: PlanDocument, eventId: string): boolean {
+  if (doc.events.some(e => e.id !== eventId && e.when.kind === 'event' && e.when.eventId === eventId)) return true;
+  for (const act of doc.activities) {
+    if (act.start.kind === 'event' && act.start.eventId === eventId) return true;
+    if (act.end.kind === 'event' && act.end.eventId === eventId) return true;
+    if (act.markers.some(m => m.when?.kind === 'event' && m.when.eventId === eventId)) return true;
+    if ((act.icons || []).some(ic => ic.when.kind === 'event' && ic.when.eventId === eventId)) return true;
+  }
+  return false;
+}
+
+export function applyEditableMilestonePreset(plan: Plan, sopDate: string, rows: MilestonePresetRow[]): Plan {
+  if (!isIsoDate(sopDate)) throw new Error('Informe uma data válida para o SOP.');
+  if (!rows.length || new Set(rows.map(r => r.code)).size !== rows.length) {
+    throw new Error('Revise a seleção de milestones padrão.');
+  }
+  let next = structuredClone(plan);
+  if (next.document.events.filter(isSopMilestone).length > 1) {
+    throw new Error('Há mais de um milestone SOP. Revise os marcos SOP/SOPM antes de continuar.');
+  }
+
+  const deletedIds = new Set(
+    rows
+      .filter(r => r.deleted && r.targetId && r.code !== 'SOPM')
+      .map(r => r.targetId),
+  );
+  if (deletedIds.size) {
+    next.document.events = next.document.events.filter(e => !deletedIds.has(e.id));
+    for (const delId of deletedIds) {
+      if (hasEventDependents(next.document, delId)) {
+        throw new Error('Este marco possui referências vinculadas. Revise antes de excluir.');
+      }
+    }
+  }
+
+  const usedIds = new Set<string>();
+  for (const row of rows) {
+    if (row.deleted || !row.apply) continue;
+    const isSopRow = row.code === 'SOPM';
+    if (!row.label.trim() || row.label.length > 300) {
+      throw new Error('Informe nomes válidos para todos os marcos selecionados.');
+    }
+    let when: Anchor;
+    if (isSopRow) {
+      when = { kind: 'absolute', date: sopDate };
+    } else if (row.dateMode === 'manual') {
+      if (!isIsoDate(row.manualDate || '')) throw new Error('Informe uma data válida para o marco.');
+      when = { kind: 'absolute', date: row.manualDate! };
+    } else {
+      if (!Number.isInteger(row.weeks) || row.weeks < 0 || row.weeks > 1000) {
+        throw new Error('Informe nomes válidos e semanas inteiras entre 0 e 1000.');
+      }
+      when = { kind: 'sop', weeks: -row.weeks };
+    }
+
+    const candidates = row.isCustom ? [] : presetCandidates(plan.document, row.code);
+    if (!row.isCustom && candidates.length > 1 && !candidates.some(e => e.id === row.targetId)) {
+      throw new Error('Selecione qual marco existente corresponde ao padrão.');
+    }
+
+    const existing = row.targetId ? next.document.events.find(e => e.id === row.targetId) : undefined;
+    const id = existing?.id || row.newId;
+    if (!id || usedIds.has(id) || (!existing && next.document.events.some(e => e.id === id))) {
+      throw new Error('Revise a seleção de milestones padrão.');
+    }
+    usedIds.add(id);
+
+    const lineColor = row.lineColor && /^#[0-9A-Fa-f]{6}$/.test(row.lineColor) ? row.lineColor : existing?.lineColor;
+    const event: TimelineEvent = {
+      ...(existing || { id, kind: 'milestone', showLine: true, source: { kind: 'manual' } }),
+      ...(row.isCustom ? {} : { code: isSopRow && /^SOPM?$/i.test(existing?.code || '') ? existing!.code : row.code }),
+      label: row.label.trim(),
+      kind: row.kind || existing?.kind || 'milestone',
+      when,
+      ...(lineColor ? { lineColor } : {}),
+    };
+    if (existing) Object.assign(existing, event);
+    else next.document.events.push(event);
+  }
+
   next = synchronizePlanSop(next, sopDate);
   if (next.document.events.length > 500) throw new Error('O plano excede o limite de 500 marcos.');
   return next;

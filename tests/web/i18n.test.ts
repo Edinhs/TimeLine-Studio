@@ -99,5 +99,14 @@ describe('interface trilingue sem alterar os dados do plano', () => {
   it('exibe opções com os próprios nomes em todos os idiomas', () => {
     const markup = renderToStaticMarkup(createElement(LanguageSelector));
     expect(markup).toContain('Português'); expect(markup).toContain('English'); expect(markup).toContain('Italiano');
+    expect(markup).toContain('language-selector-icon');
+    expect(markup).toContain('<span>PT</span>');
+    expect(markup).toContain('aria-label="Idioma da interface"');
+    setLocale('en');
+    const english = renderToStaticMarkup(createElement(LanguageSelector));
+    expect(english).toContain('<span>EN</span>');
+    expect(english).toContain('aria-label="Interface language"');
+    expect(t('Cronograma e próximos passos')).toBe('Schedule and next steps');
+    expect(t('Testes / Engenharia')).toBe('Testing / Engineering');
   });
 });

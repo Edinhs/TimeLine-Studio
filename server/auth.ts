@@ -25,6 +25,7 @@ export function authMiddleware(config:Config,store:Store){
   const token=req.get('x-forwarded-access-token');if(!token||!config.databricksHost)throw new AppError(401,'unauthenticated','Identidade corporativa não foi fornecida pelo Databricks.');
   const forwardedId=req.get('x-forwarded-user')?.trim(),forwardedEmail=(req.get('x-forwarded-email')??req.get('x-forwarded-preferred-username'))?.trim();
   const profileResponse=await fetch(`${config.databricksHost}/api/2.0/preview/scim/v2/Me`,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(10000)});
+  if (profileResponse.status >= 500 || profileResponse.status === 429) throw new AppError(503,'unavailable','Não foi possível validar a identidade junto ao Databricks.');
   const profile=profileResponse.ok?await profileResponse.json() as {id?:string;userName?:string;displayName?:string;name?:{givenName?:string,familyName?:string};groups?:{display?:string}[];active?:boolean}:undefined;
   if(profile?.id&&profile.userName&&profile.active!==false){
    const groups=(profile.groups??[]).map(g=>g.display).filter((g):g is string=>!!g), user:User={id:profile.id,name:profile.displayName??([profile.name?.givenName,profile.name?.familyName].filter(Boolean).join(' ')||profile.userName),email:profile.userName,department:'Diretório corporativo',groups,c3:!!config.c3Group&&groups.includes(config.c3Group),admin:!!config.adminGroup&&groups.includes(config.adminGroup)};
@@ -39,7 +40,8 @@ export function authMiddleware(config:Config,store:Store){
   }
   // Account-level users may access an organization-shared app without workspace
   // membership. Databricks injects these headers at its reverse proxy.
-  if(!forwardedId||!forwardedEmail)throw new AppError(401,'unauthenticated','A identidade corporativa não pôde ser validada.');
+  if(!config.trustDatabricksAccountProxy || ![403,404].includes(profileResponse.status) || !forwardedId || !forwardedEmail)
+   throw new AppError(401,'unauthenticated','A identidade corporativa não pôde ser validada.');
   const user:User={id:forwardedId,name:req.get('x-forwarded-preferred-username')?.trim()||forwardedEmail,email:forwardedEmail,department:'Diretório corporativo',groups:[],c3:false,admin:false};
   const persistedUser=await store.transact(s=>{
    const index=s.users.findIndex(u=>u.id===user.id),preferences=index<0?undefined:s.users[index].preferences;

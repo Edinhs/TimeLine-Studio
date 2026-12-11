@@ -10,12 +10,61 @@ import { SqliteStore } from '../../server/store';
 import { demoSeed } from '../fixtures/demo-seed';
 import { resolveAnchor } from '../../shared/time';
 import { toLegacyPlan } from '../../lib/export';
+import { PDFDocument } from '@napi-rs/canvas';
 let server:Server,store:SqliteStore,base:string,directory:string,pending:Set<Promise<void>>;
 beforeEach(async()=>{directory=await mkdtemp(join(tmpdir(),'argus-test-'));store=new SqliteStore(':memory:',demoSeed());const app=createApp(store,readConfig({ARGUS_ROOT:directory}));pending=app.locals.pendingImports;server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));base=`http://127.0.0.1:${(server.address() as AddressInfo).port}`;});
 afterEach(async()=>{await Promise.allSettled([...pending]);await new Promise<void>(resolve=>server.close(()=>resolve()));await store.close();await rm(directory,{recursive:true,force:true});});
 function client(){let cookie='';return async(path:string,method='GET',body?:unknown)=>{const response=await fetch(base+path,{method,headers:{...(cookie?{Cookie:cookie}:{}),...(body instanceof FormData?{}:body!==undefined?{'Content-Type':'application/json'}:{})},body:body instanceof FormData?body:body!==undefined?JSON.stringify(body):undefined});const cookies=response.headers.getSetCookie();if(cookies.length)cookie=cookies[cookies.length-1].split(';')[0];const value=response.status===204?null:await response.json();return {status:response.status,value};};}
 const signIn=async(user:string)=>{const request=client();await request('/api/demo/session','POST',{userId:user});return request;};
 describe('API, autorização e transações',()=>{
+ it('reconstrói um Gantt de PDF e confirma o plano com as correções do usuário', async () => {
+  const pdf = new PDFDocument();
+  const ctx = pdf.beginPage(860, 400);
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 860, 400);
+  ctx.textAlign = 'center';
+  ctx.font = '16px Arial';
+  ctx.fillStyle = '#183478';
+  ctx.fillText('Cronograma de validação', 510, 34);
+  ctx.fillText('2027', 510, 65);
+  'Jan Fev Mar Abr Mai Jun Jul Ago Set Out Nov Dez'.split(' ').forEach((month, i) => ctx.fillText(month, 207.5 + 55 * i, 96));
+  ctx.fillRect(10, 180, 160, 125);
+  for (const [x, label] of [[390, 'Revisão'], [730, 'SOPM']] as const) {
+   ctx.fillText(label, x, 143);
+   ctx.beginPath();
+   ctx.moveTo(x, 154);
+   ctx.lineTo(x + 9, 163);
+   ctx.lineTo(x, 172);
+   ctx.lineTo(x - 9, 163);
+   ctx.fill();
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('Software', 90, 248);
+  for (const [x, y] of [[245, 210], [410, 264]]) {
+   ctx.fillStyle = '#c5cfee';
+   ctx.fillRect(x, y, 174, 24);
+   ctx.fillStyle = '#263448';
+   ctx.fillText('Validação', x + 87, y + 17);
+  }
+  pdf.endPage();
+  const file = new FormData();
+  file.append('classification','C2');
+  file.append('file', new Blob([new Uint8Array(pdf.close())], { type: 'application/pdf' }), 'gantt.pdf');
+  const owner = await signIn('u-owner');
+  const upload = await owner('/api/imports', 'POST', file);
+  expect(upload.status).toBe(202);
+  await Promise.allSettled([...pending]);
+  const route = '/api/imports/' + upload.value.id;
+  const { value: draft } = await owner(route);
+  expect(draft.status).toBe('needs_review');
+  expect(draft.document.events.map((event: { label: string }) => event.label)).toEqual(['Revisão', 'SOPM']);
+  expect(draft.document.activities.map((activity: { name: string }) => activity.name)).toEqual(['Validação', 'Validação']);
+  draft.document.activities[0].name = 'Validação corrigida';
+  expect((await owner(route, 'PATCH', { document: draft.document })).status).toBe(200);
+  const saved = await owner(route + '/approve', 'POST', { name: 'Cronograma validado' });
+  expect(saved.status).toBe(200);
+  expect(saved.value.document.activities[0].name).toBe('Validação corrigida');
+ });
  it('assistente local responde com o plano salvo, fonte e registros autorizados sem gravar',async()=>{
   const reader=await signIn('u-reader'),before=await store.read(s=>structuredClone({plans:s.plans,risks:s.risks,deliverables:s.deliverables,proposals:s.proposals,audit:s.audit}));
   const result=await reader('/api/assistant','POST',{query:'Resuma os riscos e entregáveis pendentes do plano',planId:'plan-module'});
@@ -48,4 +97,30 @@ describe('API, autorização e transações',()=>{
  it('recuperação de dependência é proposta revisável e origem manual',async()=>{const owner=await signIn('u-owner'),impact=(await owner('/api/impacts')).value.find((i:any)=>i.delayDays>0),before=(await owner(`/api/plans/${impact.toPlanId}`)).value.plan;const proposal=await owner(`/api/dependencies/${impact.dependencyId}/proposals`,'POST',{expectedVersion:before.version});expect(proposal.status).toBe(201);expect(proposal.value.origin).toBe('manual');expect((await owner(`/api/plans/${impact.toPlanId}`)).value.plan.version).toBe(before.version);await owner(`/api/plans/${impact.toPlanId}/lock`,'POST',{});expect((await owner(`/api/proposals/${proposal.value.id}/apply`,'POST',{expectedVersion:before.version})).status).toBe(200);expect((await owner('/api/impacts')).value.find((i:any)=>i.dependencyId===impact.dependencyId).delayDays).toBe(0);});
  it('salvar revisão preserva origem e confiança; correção humana é explícita',async()=>{const owner=await signIn('u-owner');const job=await store.transact(s=>{const document=structuredClone(s.plans[0].document),activity=document.activities[0],job={id:'review-test',ownerId:'u-owner',filename:'review.pdf',mimeType:'application/pdf',classification:'C2' as const,status:'needs_review' as const,stage:'Conferência',document,sopDate:s.plans[0].sopDate,items:[{id:activity.id,kind:'activity' as const,label:activity.name,source:{kind:'import' as const,ref:'review-test',confidence:.2,ambiguous:true,page:3},accepted:false,issues:['Revisar origem']}],warnings:[],createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};s.imports.push(job);return job;});const saved=await owner('/api/imports/review-test','PATCH',{document:job.document,items:job.items});const item=saved.value.items.find((x:any)=>x.id===job.items[0].id);expect(item.source).toEqual(job.items[0].source);expect(item.issues).toEqual(['Revisar origem']);expect(item.accepted).toBe(false);job.document.activities[0].name='Nome conferido manualmente';const corrected=await owner('/api/imports/review-test','PATCH',{document:job.document,items:[{...item,accepted:true,issues:[]}]});const result=corrected.value.items.find((x:any)=>x.id===item.id);expect(result.manuallyCorrected).toBe(true);expect(result.reviewedBy).toBe('u-owner');expect(result.source.confidence).toBe(.2);expect(result.source.page).toBe(3);expect(result.issues).toEqual([]);expect(result.accepted).toBe(true);});
  it('consulta SHRM ignora palavras comuns e cita evidência pertinente',async()=>{const owner=await signIn('u-owner');await store.transact(s=>{s.knowledge=[{id:'generic',title:'Quatro fases',text:'O que é uma fase do PDP para a equipe',source:'generic.pdf',section:'1',version:'1',classification:'C2',status:'validated'},{id:'shrm',title:'SHRM',text:'SHRM representa a convergência dos planos.',source:'marcos.pdf',section:'2',version:'1',classification:'C2',status:'validated'}];});const reply=await owner('/api/assistant','POST',{query:'O que é SHRM?'});expect(reply.value.answer).toContain('SHRM representa');expect(reply.value.answer).not.toContain('Quatro fases');expect(reply.value.sources).toHaveLength(1);expect(reply.value.sources[0].source).toBe('marcos.pdf');});
+ it('exclusão de importação remove o registro e o arquivo enviado sem apagar planos já salvos',async()=>{
+  const owner=await signIn('u-owner'),reader=await signIn('u-reader');
+  const file1=new FormData();
+  file1.append('file',new Blob(['nome,componente,inicio,fim,sop\nItem 1,SW,2026-10-01,2026-10-21,2027-12-01']),'salvo.csv');
+  const up1=await owner('/api/imports','POST',file1);
+  await Promise.allSettled([...pending]);
+  expect((await reader(`/api/imports/${up1.value.id}`,'DELETE')).status).toBe(404);
+  const approved=await owner(`/api/imports/${up1.value.id}/approve`,'POST',{name:'Plano Preservado'});
+  expect(approved.status).toBe(200);
+  const del1=await owner(`/api/imports/${up1.value.id}`,'DELETE');
+  expect(del1.status).toBe(204);
+  expect((await owner(`/api/imports/${up1.value.id}`)).status).toBe(404);
+  expect((await fetch(base+`/api/imports/${up1.value.id}/file`)).status).toBe(404);
+  const boot=await owner('/api/bootstrap');
+  expect(boot.value.imports.some((j:any)=>j.id===up1.value.id)).toBe(false);
+  const preserved=boot.value.plans.find((p:any)=>p.id===approved.value.id);
+  expect(preserved?.name).toBe('Plano Preservado');
+  expect(preserved?.importId).toBeUndefined();
+
+  const file2=new FormData();
+  file2.append('file',new Blob([Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')],{type:'image/png'}),'pendente.png');
+  const up2=await owner('/api/imports','POST',file2);
+  await Promise.allSettled([...pending]);
+  expect((await owner(`/api/imports/${up2.value.id}`,'DELETE')).status).toBe(204);
+  expect((await owner('/api/bootstrap')).value.imports.some((j:any)=>j.id===up2.value.id)).toBe(false);
+ });
 });

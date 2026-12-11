@@ -3,7 +3,7 @@ import type { PlanPresentation, PresentationSources } from './opr-types.js';
 import type { SlideScene, SlideElement } from './slide-types.js';
 import { presentationText as copy, presentationClassification, presentationFooter } from './presentation-language.js';
 import { presentationPages, reportFor } from './opr.js';
-import { PRESENTATION_STYLE as S, presentationSettings, reportPanelLayout, coverTitleFontSize, presentationStepRows, presentationNextSteps } from './presentation-layout.js';
+import { PRESENTATION_STYLE as S, presentationSettings, presentationResponsible, reportPanelLayout, coverTitleFontSize, presentationStepRows, presentationNextSteps } from './presentation-layout.js';
 
 export function defaultSlideScene(plan: Plan, slideId: string, sources: PresentationSources = {}): SlideScene {
   const locale = sources.locale;
@@ -16,7 +16,7 @@ export function defaultSlideScene(plan: Plan, slideId: string, sources: Presenta
     {id:'cover-brand',type:'image',...S.cover.brand,asset:'wordmark'},
     {id:'cover-signature',type:'image',...S.cover.signature,asset:'wordmark'},
     text('cover-title',S.cover.title,settings.title,coverTitleFontSize(plan, locale),'#FFFFFF',true),
-    text('cover-subtitle',S.cover.subtitle,`One Page Report · ${plan.document.components.length} ${copy('components', locale)}`,16*scale,'#FFFFFF'),
+    text('cover-subtitle',S.cover.subtitle,presentationResponsible(plan, locale, sources.responsibleName),16*scale,'#FFFFFF'),
     {...text('cover-footer',S.cover.footer,`${classification} · ${footer}`,8*scale,'#FFFFFF'),locked:true},
   ]};
   if (slideId === 'overview') {
@@ -83,22 +83,42 @@ export function resolveSlideScene(base:SlideScene,presentation?:PlanPresentation
     return [e.id, { ...original, ...patch }] as const;
   }));
   const elements=base.elements.filter(e=>e.locked||!edit.removedIds.includes(e.id)).map(e=>replacements.get(e.id)||e);
-  for(const e of edit.elements)if(!originals.has(e.id))elements.push(e);
+  for (const e of edit.elements) {
+    if (!originals.has(e.id) && !(base.id.startsWith('component:') && e.id.startsWith('section-'))) elements.push(e);
+  }
   const positions=new Map(edit.order.map((id,i)=>[id,i]));
   elements.sort((a,b)=>(positions.get(a.id)??10000)-(positions.get(b.id)??10000));
+  const hidden = new Set(edit.hiddenIds);
   // Protected provenance stays visible above user-created layers.
-  return {id:base.id,background:edit.background||base.background,elements:[...elements.filter(e=>!e.locked),...elements.filter(e=>e.locked)]};
+  return {id:base.id,background:edit.background||base.background,elements:[
+    ...elements.filter(e=>!e.locked).map(e => hidden.has(e.id) ? { ...e, hidden: true } : e),
+    ...elements.filter(e=>e.locked),
+  ]};
 }
 
 export function saveSlideScene(presentation:PlanPresentation,base:SlideScene,next:SlideScene):PlanPresentation {
   const byId=new Map(base.elements.map(e=>[e.id,e])), nextIds=new Set(next.elements.map(e=>e.id));
+  const previous = presentation.slideEdits?.find(edit => edit.slideId === base.id);
+  const detached = (id: string) => base.id.startsWith('component:') && id.startsWith('section-') && !byId.has(id);
+  const hiddenIds = [...new Set([
+    ...next.elements.filter(e => e.hidden && !e.locked && !byId.get(e.id)?.locked).map(e => e.id),
+    ...(previous?.hiddenIds?.filter(detached) ?? []),
+  ])];
+  const elementChanges = next.elements
+    .filter(e => !byId.get(e.id)?.locked)
+    .map(({ hidden: _hidden, ...element }) => element)
+    .filter(element => JSON.stringify(element) !== JSON.stringify(byId.get(element.id)));
   const edit={slideId:base.id,background:next.background===base.background?undefined:next.background,
     // The persisted schema requires complete text/table objects. Resolution
     // recognizes their unchanged generated payload against locale bases.
-    elements:next.elements.filter(e=>!byId.get(e.id)?.locked && JSON.stringify(e)!==JSON.stringify(byId.get(e.id))),
-    removedIds:base.elements.filter(e=>!e.locked&&!nextIds.has(e.id)).map(e=>e.id),order:next.elements.map(e=>e.id)};
+    elements:[...elementChanges,
+      ...(previous?.elements.filter(e => detached(e.id)) ?? [])],
+    ...(hiddenIds.length ? { hiddenIds } : {}),
+    removedIds:[...base.elements.filter(e=>!e.locked&&!nextIds.has(e.id)).map(e=>e.id),
+      ...(previous?.removedIds.filter(detached) ?? [])],
+    order:[...next.elements.map(e=>e.id), ...(previous?.order.filter(detached) ?? [])]};
   const edits=(presentation.slideEdits||[]).filter(e=>e.slideId!==base.id);
-  if(edit.background||edit.elements.length||edit.removedIds.length||edit.order.some((id,i)=>base.elements[i]?.id!==id))edits.push(edit);
+  if(edit.background||edit.elements.length||edit.removedIds.length||hiddenIds.length||edit.order.some((id,i)=>base.elements[i]?.id!==id))edits.push(edit);
   return {...presentation,slideEdits:edits};
 }
 
@@ -107,7 +127,19 @@ export function presentationSlideScene(plan: Plan, slideId: string, sources: Pre
   const base = defaultSlideScene(plan, slideId, sources);
   const references = sources.locale === undefined ? [] : [undefined, 'pt-BR', 'en', 'it'].map(locale =>
     defaultSlideScene(plan, slideId, { ...sources, locale: locale as PresentationSources['locale'] }));
-  return resolveSlideScene(base, plan.document.presentation, references);
+  const scene = resolveSlideScene(base, plan.document.presentation, references);
+  if (slideId !== 'cover') return scene;
+  const oldTitles = [undefined, 'pt-BR', 'en', 'it'].map(locale =>
+    `${plan.name} – ${copy('projectStatus', locale as PresentationSources['locale'])}`);
+  return { ...scene, elements: scene.elements.map(element => {
+    if (element.id === 'cover-title' && oldTitles.includes(element.text ?? '')) return { ...element, text: plan.name };
+    if (element.id === 'cover-subtitle' && /^One Page Report · \d+ /.test(element.text ?? '')) {
+      return { ...element, text: presentationResponsible(plan, sources.locale, sources.responsibleName) };
+    }
+    return element;
+  }) };
 }
 
 export const slideAssetPath=(asset:SlideElement['asset'])=>asset==='cover-background'?'/assets/presentation/cover-background.jpeg':asset==='wordmark'?'/assets/presentation/stellantis-white.png':'/assets/logo-stellantis.png';
+
+export const isSlideElementVisible = (element: SlideElement) => element.locked || !element.hidden;

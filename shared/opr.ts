@@ -1,5 +1,6 @@
 import type { Activity, Plan, PlanDocument, Rag } from './types.js';
 import type { ComponentReport, PlanPresentation, PresentationSources, ReportSection, ReportTopic } from './opr-types.js';
+import { REPORT_MAX_SECTIONS } from './opr-types.js';
 import { resolveAnchor } from './time.js';
 import { activityPresentation } from './presentation.js';
 import { presentationText as copy } from './presentation-language.js';
@@ -36,11 +37,70 @@ export function reportFor(plan: Plan, componentId: string): ComponentReport {
   if (!plan.document.components.some(c => c.id === componentId)) throw new Error('Componente da apresentação não encontrado.');
   return structuredClone(plan.document.presentation?.reports.find(r => r.componentId === componentId) ?? defaultReport(componentId));
 }
+
+export function newReportBox(id: string): ReportSection {
+  return { id, topic: 'custom', title: 'Informações adicionais', mode: 'manual', text: '', status: 'none', visible: true };
+}
+
+export function setReportBoxCount(report: ComponentReport, count: number, makeId: () => string): ComponentReport {
+  const target = Math.max(0, Math.min(REPORT_MAX_SECTIONS, Math.round(count)));
+  let remaining = target;
+  const sections = report.sections.map(section => {
+    const visible = section.visible && remaining > 0;
+    if (visible) remaining--;
+    return { ...section, visible };
+  });
+  for (const section of sections) {
+    if (!section.visible && remaining > 0) {
+      section.visible = true;
+      remaining--;
+    }
+  }
+  while (remaining-- > 0 && sections.length < REPORT_MAX_SECTIONS) sections.push(newReportBox(makeId()));
+  return { ...report, sections };
+}
 /** Persist only editorial configuration. Generated facts remain live, never stale snapshots. */
 export function saveComponentReport(document: PlanDocument, report: ComponentReport): PlanPresentation {
   if (!document.components.some(c => c.id === report.componentId)) throw new Error('Componente da apresentação não encontrado.');
   const presentation = structuredClone(document.presentation ?? { reports: [] });
   presentation.reports = [...presentation.reports.filter(r => r.componentId !== report.componentId), structuredClone(report)];
+  return presentation;
+}
+
+export function reportBoxLayer(elementId: string) {
+  const match = /^section-(.+)-(box|rail|title|status|image|content)$/.exec(elementId);
+  if (!match) return undefined;
+  return { id: match[1], part: match[2] as 'box' | 'rail' | 'title' | 'status' | 'image' | 'content' };
+}
+
+export function slideBoxLayer(elementId: string) {
+  if (!elementId.startsWith('user-group-')) return reportBoxLayer(elementId);
+  const layer = reportBoxLayer('section-' + elementId.slice('user-group-'.length));
+  return layer && { ...layer, id: 'user-group-' + layer.id };
+}
+
+export function reportBoxStatusScale(element: { w: number; h: number }) {
+  return Math.min(element.w / 38, element.h / 20);
+}
+
+export function removeReportBox(document: PlanDocument, report: ComponentReport, boxId: string): PlanPresentation | undefined {
+  const index = report.sections.findIndex(section => section.id === boxId);
+  if (index < 0) return undefined;
+  // The schema requires a schedule section. Its information box can be hidden independently of the timeline.
+  const sections = index === 0
+    ? report.sections.map((section, position) => position === 0 ? { ...section, visible: false } : section)
+    : report.sections.filter(section => section.id !== boxId);
+  const presentation = saveComponentReport(document, { ...report, sections });
+  const slideEdit = presentation.slideEdits?.find(edit => edit.slideId === `component:${report.componentId}`);
+  if (!slideEdit || index === 0) return presentation;
+  const belongsToBox = (id: string) => reportBoxLayer(id)?.id === boxId;
+  const removed = new Set(slideEdit.elements.filter(element => element.connection &&
+    (belongsToBox(element.connection.from) || belongsToBox(element.connection.to))).map(element => element.id));
+  const keep = (id: string) => !belongsToBox(id) && !removed.has(id);
+  slideEdit.elements = slideEdit.elements.filter(element => keep(element.id));
+  slideEdit.removedIds = slideEdit.removedIds.filter(keep);
+  slideEdit.order = slideEdit.order.filter(keep);
+  if (slideEdit.hiddenIds) slideEdit.hiddenIds = slideEdit.hiddenIds.filter(keep);
   return presentation;
 }
 /** Removing an activity also unlinks its editorial selections; notes and manual text survive. */

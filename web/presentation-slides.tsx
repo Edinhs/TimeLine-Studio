@@ -4,7 +4,7 @@ import type { ComponentReport } from '../shared/opr-types';
 import type { ResolvedReportPage } from '../shared/opr';
 import type { Locale } from '../shared/locale';
 import { presentationText as copy, presentationClassification as classification, presentationFooter as footer } from '../shared/presentation-language';
-import { PRESENTATION_STYLE, reportPanelLayout, presentationSettings, presentationNextSteps, presentationStepRows, coverTitleFontSize } from '../shared/presentation-layout';
+import { PRESENTATION_STYLE, reportPanelLayout, presentationSettings, presentationResponsible, presentationNextSteps, presentationStepRows, coverTitleFontSize } from '../shared/presentation-layout';
 import { timelineSVG, reportTimelineSVG } from '../lib/export';
 import { t } from './i18n';
 
@@ -16,13 +16,13 @@ const slideStyle = (plan: Plan): CSSProperties => {
   const settings = presentationSettings(plan);
   return { '--report-accent': settings.accentColor, '--report-font-scale': settings.fontScale } as CSSProperties;
 };
-export function PresentationCover({ plan, locale }: { plan: Plan; locale?: Locale }) {
+export function PresentationCover({ plan, locale, responsibleName }: { plan: Plan; locale?: Locale; responsibleName?: string }) {
   const settings = presentationSettings(plan, locale), cover = PRESENTATION_STYLE.cover;
   return <article className="report-page report-template-slide report-template-cover" style={slideStyle(plan)} aria-label={t('Capa da apresentação')}>
     <img className="report-cover-background" src="/assets/presentation/cover-background.jpeg" alt=""/>
     <img src="/assets/presentation/stellantis-white.png" alt="Stellantis" style={placement(cover.brand)}/>
     <h3 style={{ ...placement(cover.title), fontSize: `${coverTitleFontSize(plan, locale) / 9.6}cqw` }}>{settings.title}</h3>
-    <p className="report-cover-subtitle" style={placement(cover.subtitle)}>One Page Report · {plan.document.components.length} {copy('components', locale)}</p>
+    <p className="report-cover-subtitle" style={placement(cover.subtitle)}>{presentationResponsible(plan, locale, responsibleName)}</p>
     <p className="report-cover-footer" style={placement(cover.footer)}>{classification(plan, locale)} · {footer(plan, locale)}</p>
     <img src="/assets/presentation/stellantis-white.png" alt="" style={placement(cover.signature)}/>
   </article>;

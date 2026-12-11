@@ -22,10 +22,10 @@ describe('cenas editáveis e personalização esparsa',()=>{
     next.elements.find(e=>e.id==='cover-title')!.text='Título editorial';
     p.document.presentation=saveSlideScene({reports:[]},base,next);
     expect(p.document.presentation.slideEdits![0].elements.map(e=>e.id)).toEqual(['cover-title']);
-    p.document.components.push({id:'new',name:'Novo componente',order:50});
+    p.document.meta.responsible='Nova equipe responsável';
     const scene=resolveSlideScene(defaultSlideScene(p,'cover'),p.document.presentation);
     expect(scene.elements.find(e=>e.id==='cover-title')?.text).toBe('Título editorial');
-    expect(scene.elements.find(e=>e.id==='cover-subtitle')?.text).toContain(`${p.document.components.length} componente(s)`);
+    expect(scene.elements.find(e=>e.id==='cover-subtitle')?.text).toBe('Nova equipe responsável');
   });
   it('persiste posição/cor/camadas/remoção sem alterar componentes vizinhos e roundtrip JSON',()=>{
     const p=fixture(),id=p.document.components[0].id,other=p.document.components[1].id;

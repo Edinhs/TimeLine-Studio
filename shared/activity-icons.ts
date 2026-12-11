@@ -8,6 +8,7 @@ export const ICON_PATHS:Record<ActivityIconKind,string>={
  ship:'M2 14 L6 14 L6 9 L8 9 L8 5 L10 5 L10 9 L12 9 L12 4 L14 4 L14 9 L18 9 L18 13 L22 12 L19 20 L6 20 Z M2 22 L6 21 L10 22 L14 21 L18 22 L22 21 L22 23 L18 24 L14 23 L10 24 L6 23 L2 24 Z',
  upload:'M10 2 L14 2 L14 12 L18 12 L12 19 L6 12 L10 12 Z M2 18 L5 18 L5 21 L19 21 L19 18 L22 18 L22 24 L2 24 Z',
  pin:'M12 1 L17 2 L20 6 L20 11 L17 16 L12 23 L7 16 L4 11 L4 6 L7 2 Z M12 5 L9 6 L8 9 L9 12 L12 13 L15 12 L16 9 L15 6 Z',
+ arrow:'M2 7 L12 7 L12 2 L23 12 L12 22 L12 17 L2 17 Z',
 };
 export const ICON_OPTIONS:{kind:ActivityIconKind;label:string;color:string}[]=[
  {kind:'snowflake',label:'Floco de neve',color:'#249BC0'},
@@ -16,4 +17,5 @@ export const ICON_OPTIONS:{kind:ActivityIconKind;label:string;color:string}[]=[
  {kind:'ship',label:'Navio',color:'#28364A'},
  {kind:'upload',label:'Upload',color:'#28364A'},
  {kind:'pin',label:'Localização e semana',color:'#289DB7'},
+ {kind:'arrow',label:'Seta para a direita',color:'#243782'},
 ];

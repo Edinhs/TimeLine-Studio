@@ -60,7 +60,7 @@ export function AboutPage() {
       <section className="panel" aria-labelledby="about-language-title">
         <span className="about-section-icon"><Icon name="settings"/></span>
         <h2 id="about-language-title">{t('Idiomas e perfil')}</h2>
-        <p>{t('No cabeçalho, selecione Português, English ou Italiano. A preferência é salva automaticamente no seu perfil, sem alterar o plano, sua versão, a reserva ou o rascunho em edição.')}</p>
+        <p>{t('Use o ícone de idioma na barra superior para escolher Português, English ou Italiano. A preferência é salva automaticamente no seu perfil.')}</p>
         <p>{t('Os rótulos automáticos dos slides acompanham o idioma escolhido. Nomes, notas e conteúdos autorais dos planos e slides permanecem no idioma em que foram digitados; documentos originais também são preservados.')}</p>
       </section>
       <section className="panel" aria-labelledby="about-assistant-title">

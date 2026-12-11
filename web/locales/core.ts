@@ -11,6 +11,7 @@ export const catalog: Record<string, readonly [string, string]> = {
   '{0} altos/críticos · {1} não avaliados': ['{0} high/critical · {1} unassessed', '{0} alti/critici · {1} non valutati'],
   'PDP criado. Não foi possível atualizar as listas:': ['PDP created. Unable to refresh the lists:', 'PDP creato. Impossibile aggiornare gli elenchi:'],
   'Idioma da interface': ['Interface language', 'Lingua dell’interfaccia'],
+  'Idioma do plano': ['Plan language', 'Lingua del piano'],
   'IDEIAS EM MOVIMENTO. UM FUTURO EM CONSTRUÇÃO.': ['IDEAS IN MOTION. A FUTURE IN THE MAKING.', 'IDEE IN MOVIMENTO. UN FUTURO IN COSTRUZIONE.'],
   '{0} projeto': ['{0} project', '{0} progetto'],
   '{0} projetos': ['{0} projects', '{0} progetti'],
