@@ -4,13 +4,14 @@ import type { Server } from 'node:http';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createApp } from '../../server/app';
 import { readConfig } from '../../server/config';
 import { SqliteStore } from '../../server/store';
 import { demoSeed } from '../fixtures/demo-seed';
 import { resolveAnchor } from '../../shared/time';
 import { toLegacyPlan } from '../../lib/export';
-import { PDFDocument } from '@napi-rs/canvas';
+import { GlobalFonts, PDFDocument } from '@napi-rs/canvas';
 let server:Server,store:SqliteStore,base:string,directory:string,pending:Set<Promise<void>>;
 beforeEach(async()=>{directory=await mkdtemp(join(tmpdir(),'argus-test-'));store=new SqliteStore(':memory:',demoSeed());const app=createApp(store,readConfig({ARGUS_ROOT:directory}));pending=app.locals.pendingImports;server=app.listen(0,'127.0.0.1');await new Promise<void>(resolve=>server.once('listening',resolve));base=`http://127.0.0.1:${(server.address() as AddressInfo).port}`;});
 afterEach(async()=>{await Promise.allSettled([...pending]);await new Promise<void>(resolve=>server.close(()=>resolve()));await store.close();await rm(directory,{recursive:true,force:true});});
@@ -18,12 +19,14 @@ function client(){let cookie='';return async(path:string,method='GET',body?:unkn
 const signIn=async(user:string)=>{const request=client();await request('/api/demo/session','POST',{userId:user});return request;};
 describe('API, autorização e transações',()=>{
  it('reconstrói um Gantt de PDF e confirma o plano com as correções do usuário', async () => {
+  const font = fileURLToPath(new URL('../../web/public/assets/fonts/InstrumentSans-Regular.ttf', import.meta.url));
+  expect(GlobalFonts.registerFromPath(font, 'ArgusGanttTest')).not.toBeNull();
   const pdf = new PDFDocument();
   const ctx = pdf.beginPage(860, 400);
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, 860, 400);
   ctx.textAlign = 'center';
-  ctx.font = '16px Arial';
+  ctx.font = '16px ArgusGanttTest';
   ctx.fillStyle = '#183478';
   ctx.fillText('Cronograma de validação', 510, 34);
   ctx.fillText('2027', 510, 65);
@@ -56,7 +59,7 @@ describe('API, autorização e transações',()=>{
   await Promise.allSettled([...pending]);
   const route = '/api/imports/' + upload.value.id;
   const { value: draft } = await owner(route);
-  expect(draft.status).toBe('needs_review');
+  expect(draft.status, JSON.stringify({ warnings: draft.warnings, extractedText: draft.extractedText })).toBe('needs_review');
   expect(draft.document.events.map((event: { label: string }) => event.label)).toEqual(['Revisão', 'SOPM']);
   expect(draft.document.activities.map((activity: { name: string }) => activity.name)).toEqual(['Validação', 'Validação']);
   draft.document.activities[0].name = 'Validação corrigida';

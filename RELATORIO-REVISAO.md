@@ -12,6 +12,7 @@ Revisão de 11 de dezembro de 2026.
 | Média | O banco misturava planos, usuários, eventos de auditoria e outros registros na mesma tabela JSON. As projeções de vínculo exigiam sincronização manual. | O esquema v2 usa uma tabela por coleção, chaves estrangeiras para as principais relações, índices e visões derivadas do conteúdo atual. Os dados de integração usam duas visões versionadas para metadados C1. |
 | Média | A auditoria aceitava alterações nos próprios registros e podia copiar dados binários embutidos para o histórico. | A auditoria é gravada na mesma transação da operação. Atualizações e exclusões são bloqueadas pelo armazenamento e por gatilhos. Conteúdo binário em novos deltas usa SHA-256. |
 | Média | A exportação do backup SQLite podia modificar o banco durante a abertura. A restauração escrevia diretamente no destino. | O backup SQLite lê o formato antigo e o atual sem migrar a origem. A restauração verifica o hash, fecha o banco temporário e publica o arquivo apenas quando o destino está livre. |
+| Média | A leitura de um Gantt em PDF com pouco texto descartava os rótulos nativos antes de tentar o OCR. O teste também dependia da fonte Arial instalada no sistema. | A importação tenta reconstruir o Gantt com o texto do PDF antes de chamar o OCR. O teste usa uma fonte distribuída com o projeto. |
 
 ## Verificações
 

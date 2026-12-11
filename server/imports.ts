@@ -116,13 +116,19 @@ async function extractVisual(buffer: Buffer, ext: string, modelEnabled: boolean,
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height));
     const ctx = canvas.getContext('2d');
     await page.render({ canvas: canvas as any, canvasContext: ctx as any, viewport }).promise;
-    const png = atoms.length < 18 || (modelEnabled && n <= 8) ? canvas.toBuffer('image/png') : undefined;
-    const labels = atoms.length < 18 && png ? await readVisualLabels(png) : atoms.map(atom => {
+    const labels = atoms.map(atom => {
      const [x, baseline] = viewport.convertToViewportPoint(atom.x, atom.y);
      const h = atom.h * viewport.scale;
      return { text: atom.str.trim(), x, y: baseline - h * 0.85, w: atom.w * viewport.scale, h };
     });
-    const chart = extractGantt(ctx.getImageData(0, 0, canvas.width, canvas.height), labels, n, ref, labels.map(l => l.text).join(' '));
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let chart = extractGantt(pixels, labels, n, ref, labels.map(label => label.text).join(' '));
+    const needsOcr = !chart && atoms.length < 18;
+    const png = needsOcr || (modelEnabled && n <= 8) ? canvas.toBuffer('image/png') : undefined;
+    if (needsOcr && png) {
+     const recognized = await readVisualLabels(png);
+     chart = extractGantt(pixels, recognized, n, ref, recognized.map(label => label.text).join(' '));
+    }
     if (chart) charts.push(chart);
     if (modelEnabled && n <= 8 && png) images.push({ data: png.toString('base64'), mime: 'image/png', page: n });
     page.cleanup();
