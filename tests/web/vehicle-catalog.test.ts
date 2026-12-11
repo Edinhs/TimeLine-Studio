@@ -23,16 +23,17 @@ describe('Catálogo 2027 na imagem do plano',()=>{
   it('separa versões com imagem selecionável de versões com imagem pendente',()=>{
     const html=render(model,'qa-longitude-photo');
     expect(html).toContain('Longitude');expect(html).toContain('Altitude');expect(html).toContain('Ano-modelo 2027');
-    expect(html).toContain('src="/assets/vehicles/catalog/qa-longitude.jpg"');expect(html).toContain('aria-pressed="true"');
-    expect(html.match(/disabled=""/g)).toHaveLength(1);expect(html).toContain('Imagem pendente');
-    expect(html).toContain('loading="lazy"');expect(html).toContain('href="https://www.jeep.com.br/avenger.html"');
+    expect(html).toContain('value="qa-longitude-2027" selected=""');
+    expect(html).toMatch(/<option(?=[^>]*value="qa-altitude-2027")(?=[^>]*disabled="")/);
+    expect(html).toContain('Imagem pendente');expect(html).not.toContain('<img');
+    expect(html).toContain('href="https://www.jeep.com.br/avenger.html"');
     expect(html).not.toContain('src="https:');expect(html).not.toContain('/assets/hero.png');
   });
   it('modelo sem gama confirmada mostra lacuna e mantém anúncio separado do ano 2027',()=>{
     const html=render({...model,status:'unconfirmed',versions:[],previewImage:{id:'qa-preview',label:'Jeep Avenger — anúncio',src:'/assets/vehicles/catalog/qa-avenger-preview.jpg',sourceUrl,imageSourceUrl:'https://www.jeep.com.br/qa-avenger.jpg',imageYearConfirmed:false}});
     expect(html).toContain('Versões 2027 ainda não confirmadas');expect(html).toContain('Consulta em 2026-10-06');
     expect(html).toContain('Nenhuma versão 2027 confirmada');expect(html).toContain('Prévia do modelo anunciado; não confirma uma versão 2027.');
-    expect(html).toContain('Imagem com ano não confirmado');expect(html).not.toContain('Ano-modelo 2027');
+    expect(html).toContain('Jeep Avenger — anúncio');expect(html).not.toContain('Ano-modelo 2027');
   });
   it('novo editor inicia no catálogo e conserva envio próprio e filtros independentes',()=>{
     const html=renderToStaticMarkup(createElement(PlanCoverEditor,{editable:true,onChange:()=>{throw new Error('somente render');}}));

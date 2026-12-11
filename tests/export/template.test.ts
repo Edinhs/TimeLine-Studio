@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { createPresentationBytes, toLegacyPlan } from '../../lib/export';
-import { buildDisplayList } from '../../lib/legacy-engine.mjs';
+import { buildStudioDisplayList, createPresentationBytes } from '../../lib/export';
 import template from '../../lib/presentation-template.json';
 import { defaultReport } from '../../shared/opr';
 import { PRESENTATION_STYLE, coverTitleFontSize, presentationSettings } from '../../shared/presentation-layout';
@@ -50,7 +49,8 @@ describe('template de apresentação baseado na referência, OOXML nativo', () =
     expect(bytes).toBeInstanceOf(Uint8Array); // Public API stays synchronous.
     const { slides } = await unpack(bytes);
     expect(slides).toHaveLength(4);
-    expect(slides[0]).toContain('Programa ilustrativo – Project status');
+    expect(slides[0]).toContain('<a:t>Programa ilustrativo</a:t>');
+    expect(slides[0]).not.toContain('Project status');
     expect(slides[1]).toContain('Cronograma do programa');
     expect(slides[2]).toContain('Componente Beta – Project Management');
     expect(slides[3]).toContain('Componente Alfa – Project Management');
@@ -65,11 +65,11 @@ describe('template de apresentação baseado na referência, OOXML nativo', () =
     expect(images[0]).toContain(geometry({ x: 0, y: 0, w: 960, h: 540 }));
     expect(images[1]).toContain(geometry(PRESENTATION_STYLE.cover.brand));
     expect(images[2]).toContain(geometry(PRESENTATION_STYLE.cover.signature));
-    const title = textShape(cover, 'Programa ilustrativo – Project status');
+    const title = textShape(cover, 'Programa ilustrativo');
     expect(title).toContain(geometry(PRESENTATION_STYLE.cover.title));
     expect(title).toContain('sz="4200" b="1"');
     expect(title).toContain('val="FFFFFF"');
-    expect(textShape(cover, 'One Page Report · 2 componente(s)')).toContain(geometry(PRESENTATION_STYLE.cover.subtitle));
+    expect(textShape(cover, 'Responsável ilustrativo')).toContain(geometry(PRESENTATION_STYLE.cover.subtitle));
     const footer = textShape(cover, 'Internal (C2) · Responsável: Responsável ilustrativo · Update: CW41/2026 · Versão 3');
     expect(footer).toContain(geometry(PRESENTATION_STYLE.cover.footer));
     expect(footer).toContain('Responsável ilustrativo'); expect(footer).toContain('CW41/2026');
@@ -104,11 +104,11 @@ describe('template de apresentação baseado na referência, OOXML nativo', () =
       ['Atividade QA 2', '01/02/2026', '01/07/2026', 'Responsável 2'],
     ]);
     expect(overview).toContain('+ 2 atividade(s) não concluída(s) fora da tabela; consulte o cronograma completo.');
-    const dl = buildDisplayList(toLegacyPlan(plan));
+    const dl = buildStudioDisplayList(plan);
     // The engine may abbreviate narrow bars, but every bar and rendered text stays in the full DL.
     const renderedText = [...overview.matchAll(/<a:t>(.*?)<\/a:t>/g)].map(match => match[1]);
     for (const primitive of dl.prims) if (primitive.k === 'text' && 's' in primitive) expect(renderedText).toContain(String(primitive.s));
-    expect(overview.match(/<p:sp>/g)).toHaveLength(dl.prims.filter((p: any) => p.k !== 'img').length + 14);
+    expect(overview.match(/<p:sp>/g)).toHaveLength(dl.prims.filter((p: any) => p.k !== 'img').length + 13);
     const box = PRESENTATION_STYLE.overview.timeline, scale = Math.min(box.w / dl.width, box.h / dl.height);
     expect(overview).toContain(geometry({ x: box.x + (box.w - dl.width * scale) / 2,
       y: box.y + (box.h - dl.height * scale) / 2, w: dl.width * scale, h: dl.height * scale }));
@@ -137,7 +137,8 @@ describe('template de apresentação baseado na referência, OOXML nativo', () =
     const plan = fixture(); plan.document.presentation = { includeCover, includeOverview, reports: [] };
     const { slides } = await unpack(createPresentationBytes(plan));
     expect(slides).toHaveLength(count);
-    expect(slides.some(slide => slide.includes('Programa ilustrativo – Project status'))).toBe(includeCover ?? true);
+    const coverFill = `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="${PRESENTATION_STYLE.coverBackground.slice(1)}"/>`;
+    expect(slides.some(slide => slide.includes(coverFill))).toBe(includeCover ?? true);
     expect(slides.some(slide => slide.includes('Cronograma do programa'))).toBe(includeOverview ?? true);
     expect(slides.at(-2)).toContain('Componente Beta – Project Management');
     expect(slides.at(-1)).toContain('Componente Alfa – Project Management');
@@ -145,7 +146,7 @@ describe('template de apresentação baseado na referência, OOXML nativo', () =
       const single = await unpack(createPresentationBytes(plan, componentId));
       expect(single.slides).toHaveLength(1);
       expect(single.slides[0]).not.toContain('Cronograma do programa');
-      expect(single.slides[0]).not.toContain('Programa ilustrativo – Project status');
+      expect(single.slides[0]).not.toContain(coverFill);
       expect(single.slides[0].match(/<p:pic>/g)).toHaveLength(1);
       const otherId = componentId === 'alpha' ? 0 : 1;
       expect(single.slides[0]).not.toContain(`Atividade QA ${otherId}`);
@@ -185,7 +186,7 @@ describe('template de apresentação baseado na referência, OOXML nativo', () =
     expect(size).toBeLessThanOrEqual(28);
     expect(size).toBeGreaterThanOrEqual(14);
     expect(title).toContain(geometry(PRESENTATION_STYLE.cover.title));
-    expect(title).toContain('Módulo Infotainment – Integração de sistemas e validação do programa – Project status');
+    expect(title).toContain('Módulo Infotainment – Integração de sistemas e validação do programa');
     expect(title).toContain('b="1"'); expect(title).toContain('val="FFFFFF"');
   });
 });

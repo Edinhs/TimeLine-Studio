@@ -21,8 +21,8 @@ export const PRESENTATION_STYLE = {
     subtitle: { x: 36, y: 38, w: 720, h: 14 },
     brand: { x: 808, y: 17, w: 128, h: 26 },
     classification: { x: 716, y: 3, w: 220, h: 11 },
-    timeline: { x: 36, y: 57, w: 900, h: 95 },
-    cards: { x: 36, y: 164, w: 900, mainHeight: 138, bottom: 518, gap: 12 },
+    timeline: { x: 36, y: 57, w: 900, h: 145 },
+    cards: { x: 36, y: 214, w: 900, mainHeight: 108, bottom: 518, gap: 10 },
   },
   overview: {
     title: { x: 48, y: 24, w: 864, h: 44 },
@@ -31,29 +31,40 @@ export const PRESENTATION_STYLE = {
   },
 } as const;
 
-/** Full-width lead panel followed by three columns, independent of topic names. */
+export function fitPresentationGraphic(box: { x: number; y: number; w: number; h: number }, graphic: { width: number; height: number }) {
+  const scale = Math.min(box.w / graphic.width, box.h / graphic.height);
+  const w = graphic.width * scale, h = graphic.height * scale;
+  return { x: box.x + (box.w - w) / 2, y: box.y + (box.h - h) / 2, w, h };
+}
+
+/** A full-width lead panel and a grid sized to the number of other panels. */
 export function reportPanelLayout(count: number, showTimeline: boolean) {
   const cards = PRESENTATION_STYLE.report.cards;
   const top = showTimeline ? cards.y : 62;
-  const rows = Math.max(1, Math.ceil((count - 1) / 3));
+  const columns = Math.max(1, Math.min(count > 7 ? 4 : 3, count - 1));
+  const rows = Math.max(1, Math.ceil((count - 1) / columns));
   const lowerY = top + cards.mainHeight + cards.gap;
   const height = (cards.bottom - lowerY - (rows - 1) * cards.gap) / rows;
-  const width = (cards.w - 2 * cards.gap) / 3;
+  const width = (cards.w - (columns - 1) * cards.gap) / columns;
   return Array.from({ length: count }, (_, index) => index === 0
     ? { x: cards.x, y: top, w: cards.w, h: count === 1 ? cards.bottom - top : cards.mainHeight }
-    : { x: cards.x + (index - 1) % 3 * (width + cards.gap),
-      y: lowerY + Math.floor((index - 1) / 3) * (height + cards.gap), w: width, h: height });
+    : { x: cards.x + (index - 1) % columns * (width + cards.gap),
+      y: lowerY + Math.floor((index - 1) / columns) * (height + cards.gap), w: width, h: height });
 }
 
-export function presentationSettings(plan: Plan, locale?: Locale): Required<Omit<PlanPresentation, 'reports' | 'slideEdits'>> {
+export function presentationSettings(plan: Plan, _locale?: Locale): Required<Omit<PlanPresentation, 'reports' | 'slideEdits'>> {
   const options = plan.document.presentation;
   return {
-    title: options?.title || `${plan.name} – ${copy('projectStatus', locale)}`,
+    title: options?.title?.trim() || plan.name,
     accentColor: /^#[0-9a-f]{6}$/i.test(options?.accentColor || '') ? options!.accentColor! : PRESENTATION_STYLE.accent,
     fontScale: Math.max(.8, Math.min(1.2, options?.fontScale || 1)),
     includeCover: options?.includeCover ?? true,
     includeOverview: options?.includeOverview ?? true,
   };
+}
+
+export function presentationResponsible(plan: Plan, locale?: Locale, responsibleName?: string) {
+  return plan.document.meta.responsible?.trim() || responsibleName?.trim() || copy('unknown', locale);
 }
 
 /** Keep the reference title box while fitting longer real project names. */

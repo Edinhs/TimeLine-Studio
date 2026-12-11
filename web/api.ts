@@ -12,6 +12,47 @@ export async function api<T = any>(path: string, init?: RequestInit): Promise<T>
   return result as T;
 }
 
+export async function uploadWithProgress<T = any>(
+  path: string,
+  formData: FormData,
+  onProgress?: (percent: number) => void,
+): Promise<T> {
+  if (typeof XMLHttpRequest === 'undefined') {
+    onProgress?.(100);
+    return api<T>(path, { method: 'POST', body: formData });
+  }
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api${path}`);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = event => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.min(100, Math.max(1, Math.round((event.loaded / event.total) * 100))));
+      }
+    };
+    xhr.onload = () => {
+      const contentType = xhr.getResponseHeader('content-type') || '';
+      let parsed: any = xhr.responseText;
+      if (contentType.includes('json')) {
+        try { parsed = JSON.parse(xhr.responseText || '{}'); } catch { parsed = {}; }
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve(parsed as T);
+      } else {
+        reject(new ApiError(
+          parsed?.error?.message || parsed?.message || String(parsed || 'Não foi possível concluir a operação.'),
+          xhr.status,
+          parsed?.error?.code,
+          parsed?.error?.details,
+        ));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError('Não foi possível enviar o arquivo. Verifique a conexão e tente novamente.', 0));
+    xhr.send(formData);
+  });
+}
+
 export const post = <T = any,>(path: string, data?: unknown) => api<T>(path, { method: 'POST', body: data === undefined ? undefined : JSON.stringify(data) });
 export const put = <T = any,>(path: string, data: unknown) => api<T>(path, { method: 'PUT', body: JSON.stringify(data) });
 export const patch = <T = any,>(path: string, data: unknown) => api<T>(path, { method: 'PATCH', body: JSON.stringify(data) });

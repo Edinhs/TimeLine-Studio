@@ -17,8 +17,11 @@ it('XLSX legado exportado reimporta tabela estruturada sem chamar modelo', async
   expect(imported.requiresModel).toBe(false); expect(imported.document.activities[0].name).toBe('Validação');
   expect(imported.document.activities[0].start).toEqual({ kind: 'absolute', date: '2027-07-14' });
 });
-it('PDF real extrai texto e renderiza página, sem fabricar cronograma sem modelo', async () => {
+it('PDF exportado reconstrói o gráfico localmente e sinaliza as datas estimadas', async () => {
   const imported = await extractImport(config, Buffer.from(createExportBytes(plan, 'pdf')), 'plan.pdf', 'test');
-  expect(imported.extractedText).toContain('Roundtrip PDP'); expect(imported.requiresModel).toBe(true);
-  expect(imported.document.activities).toHaveLength(0); expect(imported.sopDate).toBe('');
+  expect(imported.extractedText).toContain('Roundtrip PDP');
+  expect(imported.requiresModel).toBe(false);
+  expect(imported.document.activities.map(activity => activity.name)).toEqual(['Validação']);
+  expect(imported.document.events.map(event => event.label)).toEqual(['SOP']);
+  expect(imported.warnings.some(warning => warning.includes('estimadas'))).toBe(true);
 });

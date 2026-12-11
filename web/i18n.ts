@@ -8,11 +8,12 @@ import { catalog as core } from './locales/core';
 import { catalog as about } from './locales/about';
 import { catalog as assistantWorkflow } from './locales/assistant-workflow';
 import { catalog as milestonePresets } from './locales/milestone-presets';
+import { catalog as studio } from './locales/studio';
 
 export type Locale = 'pt-BR' | 'en' | 'it';
 export type TranslationCatalog = Record<string, readonly [string, string]>;
 export const LANGUAGE_STORAGE_KEY = 'timeline-studio-language';
-export const translations: TranslationCatalog = { ...shell, ...planning, ...controls, ...community, ...presentation, ...operations, ...core, ...about, ...assistantWorkflow, ...milestonePresets,
+export const translations: TranslationCatalog = { ...shell, ...planning, ...controls, ...community, ...presentation, ...operations, ...core, ...about, ...assistantWorkflow, ...milestonePresets, ...studio,
   'Sobre': ['About', 'Informazioni'],
   'Salvando idioma no perfil…': ['Saving profile language…', 'Salvataggio della lingua del profilo…'],
   'Não foi possível salvar o idioma. A preferência anterior foi restaurada. Tente novamente.': ['Could not save the language. Your previous preference was restored. Please try again.', 'Impossibile salvare la lingua. La preferenza precedente è stata ripristinata. Riprova.'],
@@ -42,7 +43,10 @@ export function subscribeLocale(listener: (locale: Locale) => void): () => void 
 export function localeTag(): string { return { 'pt-BR': 'pt-BR', en: 'en-US', it: 'it-IT' }[getLocale()]; }
 /** Only explicit UI copy belongs here. Never pass user-authored plan or slide content. */
 export function t(source: string, params: readonly unknown[] = [], context?: string): string {
-  const locale = getLocale(), key = source.trim();
+  return translate(getLocale(), source, params, context);
+}
+export function translate(locale: Locale, source: string, params: readonly unknown[] = [], context?: string): string {
+  const key = source.trim();
   const pair = (context ? translations[`${context}:${key}`] : undefined) || translations[key];
   const translation = locale === 'pt-BR' ? undefined : pair?.[locale === 'en' ? 0 : 1];
   const text = translation === undefined ? source : source.slice(0, source.length - source.trimStart().length) + translation + source.slice(source.trimEnd().length);

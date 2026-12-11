@@ -3,7 +3,7 @@ import { planCoverSource, type PlanCoverImage } from '../shared/vehicle-images';
 import './plan-cover.css';
 import { useEffect, useRef, useId, type ReactNode } from 'react';
 
-export type IconName = 'home' | 'programs' | 'plans' | 'presentation' | 'folder' | 'import' | 'book' | 'search' | 'bell' | 'calendar' | 'arrow' | 'chevron' | 'more' | 'alert' | 'file' | 'spark' | 'plus' | 'settings' | 'milestone' | 'timeline' | 'lock' | 'unlock' | 'users' | 'history' | 'export' | 'close' | 'check' | 'minus' | 'shield' | 'link' | 'hourglass' | 'changes' | 'send' | 'menu' | 'sidebar-open' | 'sidebar-close' | 'trash';
+export type IconName = 'home' | 'programs' | 'plans' | 'presentation' | 'folder' | 'import' | 'book' | 'search' | 'bell' | 'calendar' | 'arrow' | 'chevron' | 'more' | 'alert' | 'file' | 'spark' | 'chat' | 'plus' | 'settings' | 'milestone' | 'timeline' | 'lock' | 'unlock' | 'users' | 'history' | 'export' | 'close' | 'check' | 'minus' | 'shield' | 'link' | 'hourglass' | 'changes' | 'send' | 'menu' | 'sidebar-open' | 'sidebar-close' | 'trash' | 'help' | 'share';
 const paths: Record<IconName, ReactNode> = {
   home: <><path d="m3 10 9-7 9 7"/><path d="M5 9v12h5v-7h4v7h5V9"/></>,
   programs: <><path d="M4 20v-6m5 6V8m5 12V4m5 16v-9"/><path d="m4 10 5-5 5 2 5-5"/></>,
@@ -21,6 +21,7 @@ const paths: Record<IconName, ReactNode> = {
   alert: <><path d="m12 3 10 18H2L12 3Z"/><path d="M12 9v5m0 3v1"/></>,
   file: <><path d="M5 3h9l5 5v13H5V3Z"/><path d="M14 3v6h5M9 13h6m-6 4h6"/></>,
   spark: <><path d="m12 3 2.3 6.7L21 12l-6.7 2.3L12 21l-2.3-6.7L3 12l6.7-2.3L12 3Z"/><path d="m20 2 .7 2.3L23 5l-2.3.7L20 8l-.7-2.3L17 5l2.3-.7L20 2Z"/></>,
+  chat: <><path d="M20.5 11.5a8.5 8.5 0 0 1-8.5 8.5 8.3 8.3 0 0 1-3.7-.85L4 20l.9-4a8.5 8.5 0 1 1 15.6-4.5Z"/><path d="M8.5 11.5h.01m3.49 0h.01m3.49 0h.01" strokeWidth="2.2"/></>,
   plus: <path d="M12 4v16M4 12h16"/>,
   settings: <><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></>,
   milestone: <path d="m12 3 9 9-9 9-9-9 9-9Z"/>,
@@ -41,12 +42,14 @@ const paths: Record<IconName, ReactNode> = {
   'sidebar-close': <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16m9-11-3 3 3 3m-3-3h5"/></>,
   'sidebar-open': <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 4v16m5-11 3 3-3 3m-2-3h5"/></>,
   menu: <path d="M3 5h18M3 12h18M3 19h18"/>,
+  help: <><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 3.7 2.2c-.8.5-1.3 1-1.3 2.3m0 3h.01"/></>,
+  share: <><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="5" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 10.7 7.6-4.4m-7.6 7 7.6 4.4"/></>,
   trash: <><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></>,
 };
 export function Icon({ name, size = 20, className = '' }: { name: IconName; size?: number; className?: string }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden="true">{paths[name]}</svg>;
 }
-export function Modal({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
+export function Modal({ title, children, onClose, wide = false, className = '' }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean; className?: string }) {
   const root = useRef<HTMLDivElement>(null);
   const returnFocus = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : document.activeElement as HTMLElement);
   const titleId = useId();
@@ -70,7 +73,7 @@ export function Modal({ title, children, onClose, wide = false }: { title: strin
     document.addEventListener('keydown', listener); document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', listener); document.body.style.overflow = previousOverflow; previous?.focus(); };
   }, []);
-  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}><div ref={root} className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true" aria-labelledby={titleId}><header><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label={t("Fechar diálogo")}><Icon name="close" /></button></header><div className="modal-body">{children}</div></div></div>;
+  return <div className="modal-backdrop" onMouseDown={event => { if (event.target === event.currentTarget) { event.preventDefault(); onClose(); } }}><div ref={root} className={`modal ${wide ? 'modal-wide' : ''} ${className}`} role="dialog" aria-modal="true" aria-labelledby={titleId}><header><h2 id={titleId}>{title}</h2><button className="icon-button" onClick={onClose} aria-label={t("Fechar diálogo")}><Icon name="close" /></button></header><div className="modal-body">{children}</div></div></div>;
 }
 export function Empty({ title, text, action }: { title: string; text?: string; action?: ReactNode }) { return <div className="empty"><Icon name="folder" size={35}/><h3>{title}</h3>{text && <p>{text}</p>}{action}</div>; }
 export function ErrorBox({ error }: { error?: string }) { return error ? <div className="error-box" role="alert"><Icon name="alert" size={18}/>{error}</div> : null; }

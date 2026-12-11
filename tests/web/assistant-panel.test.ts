@@ -331,22 +331,21 @@ describe('fontes navegáveis com guards', () => {
 });
 
 describe('foco, Escape e rolagem', () => {
-  it('prende Tab nas extremidades, recupera foco externo e restaura overflow/foco anteriores', () => {
-    render(); expect(fakeDocument.body.style.overflow).toBe('hidden'); expect(textarea.focus).toHaveBeenCalled();
-    fakeDocument.activeElement = last; const forward = keyEvent('Tab'); listener!(forward);
-    expect(forward.preventDefault).toHaveBeenCalled(); expect(fakeDocument.activeElement).toBe(first);
-    const backward = keyEvent('Tab', { shiftKey: true }); listener!(backward); expect(fakeDocument.activeElement).toBe(last);
-    fakeDocument.activeElement = opener; listener!(keyEvent('Tab')); expect(fakeDocument.activeElement).toBe(first);
+  it('permite navegar fora da janela e devolve o foco ao lançador ao fechar', () => {
+    render(); expect(fakeDocument.body.style.overflow).toBe('scroll'); expect(textarea.focus).toHaveBeenCalled();
+    fakeDocument.activeElement = last; const forward = keyEvent('Tab', { target: last }); listener!(forward);
+    expect(forward.preventDefault).not.toHaveBeenCalled();
+    listener!(keyEvent('Escape', { target: opener })); expect(onClose).not.toHaveBeenCalled();
     unmount(); expect(fakeDocument.body.style.overflow).toBe('scroll'); expect(opener.focus).toHaveBeenCalled();
     expect(fakeDocument.removeEventListener).toHaveBeenCalledWith('keydown', listener);
   });
   it('Escape confirma texto não enviado, respeita composição e fecha quando confirmado', () => {
-    draft('Não enviada'); const escape = keyEvent('Escape'); listener!(escape);
+    draft('Não enviada'); const escape = keyEvent('Escape', { target: textarea }); listener!(escape);
     expect(onClose).not.toHaveBeenCalled(); expect(input().props.value).toBe('Não enviada');
     expect(escape.preventDefault).toHaveBeenCalled(); expect(escape.stopPropagation).toHaveBeenCalled();
     vi.mocked(window.confirm).mockReturnValue(true);
-    listener!(keyEvent('Escape', { isComposing: true })); expect(onClose).not.toHaveBeenCalled();
-    listener!(keyEvent('Escape')); expect(onClose).toHaveBeenCalledOnce();
+    listener!(keyEvent('Escape', { target: textarea, isComposing: true })); expect(onClose).not.toHaveBeenCalled();
+    listener!(keyEvent('Escape', { target: textarea })); expect(onClose).toHaveBeenCalledOnce();
   });
 });
 

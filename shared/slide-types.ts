@@ -11,6 +11,9 @@ export interface SlideElement {
   align?: 'l' | 'ctr' | 'r';
   color?: string; fill?: string; stroke?: string;
   shape?: 'rect' | 'roundRect' | 'ellipse' | 'line';
+  lineStyle?: 'solid' | 'dotted';
+  arrow?: boolean;
+  connection?: { from: string; to: string };
   /** Built-in assets or local PNG/JPEG only. */
   asset?: 'cover-background' | 'wordmark' | 'brand';
   src?: string;
@@ -19,6 +22,8 @@ export interface SlideElement {
   level?: number;
   label?: string;
   locked?: boolean;
+  /** Resolved from SlideEdit.hiddenIds. */
+  hidden?: boolean;
 }
 export interface SlideScene { id: string; background: string; elements: SlideElement[] }
 /** Sparse replacements: untouched elements still refresh from current plan data. */
@@ -27,5 +32,6 @@ export interface SlideEdit {
   background?: string;
   elements: SlideElement[];
   removedIds: string[];
+  hiddenIds?: string[];
   order: string[];
 }

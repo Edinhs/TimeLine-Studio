@@ -71,7 +71,7 @@ describe('One Page Report automatizado e editável por componente', () => {
     report.sections[2].visible = false;
     plan.document.presentation = { title: 'Capa ilustrativa', includeCover: true, includeOverview: false, reports: [report] };
     const { slides } = await slideXmls(createPresentationBytes(plan));
-    expect(slides).toHaveLength(3); expect(slides[0]).toContain('Capa ilustrativa'); expect(slides[0]).toContain('2 componente(s)');
+    expect(slides).toHaveLength(3); expect(slides[0]).toContain('Capa ilustrativa'); expect(slides[0]).toContain('<a:t>Responsável QA</a:t>'); expect(slides[0]).not.toContain('One Page Report ·');
     for (const [index, slide] of slides.entries()) { expect(slide).toContain('Internal (C2)'); expect(slide.match(/<p:pic>/g)).toHaveLength(index === 0 ? 3 : 1); }
     expect(slides[2]).not.toContain('Mechanical Development');
     expect(slides[2]).not.toContain('<a:custGeom>');

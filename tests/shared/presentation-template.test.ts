@@ -7,7 +7,7 @@ import { createExportBytes } from '../../lib/export';
 describe('modelo de apresentação e próximos passos', () => {
   it('aplica capa e cronograma por padrão sem gravar ou alterar o plano', () => {
     const plan = structuredClone(demoSeed().plans[0]), before = structuredClone(plan);
-    expect(presentationSettings(plan)).toMatchObject({ includeCover: true, includeOverview: true, title: `${plan.name} – Project status` });
+    expect(presentationSettings(plan)).toMatchObject({ includeCover: true, includeOverview: true, title: plan.name });
     presentationNextSteps(plan); presentationStepRows(plan);
     expect(plan).toEqual(before);
   });

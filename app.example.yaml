@@ -14,4 +14,5 @@ env:
     value: https://YOUR-APP.azuredatabricksapps.com
   - name: ARGUS_LAKEBASE_ENDPOINT
     valueFrom: SET_LAKEBASE_RESOURCE_KEY
-# Databricks injects the workspace identity and credentials via managed resources.
+# Bind Lakebase Autoscaling to populate PGHOST, PGDATABASE, PGUSER and PGPORT.
+# Apply npm run db:migrate with the migration identity before deploying the app.

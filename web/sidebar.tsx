@@ -1,15 +1,22 @@
 import { t } from './i18n';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 
-export const SIDEBAR_MIN = 220;
+export const SIDEBAR_MIN = 196;
 export const SIDEBAR_MAX = 380;
-export const SIDEBAR_DEFAULT = 268;
+export const SIDEBAR_DEFAULT = 236;
 export const sidebarWidth = (width: number) => Math.max(SIDEBAR_MIN, Math.min(SIDEBAR_MAX, Math.round(width)));
 
-export function SidebarResizeHandle({ width, onResize }: { width: number; onResize: (width: number) => void }) {
+export function SidebarResizeHandle({
+  width, onResize, edge = 'right', controls = 'main-sidebar', className = '',
+}: {
+  width: number; onResize: (width: number) => void; edge?: 'left' | 'right'; controls?: string; className?: string;
+}) {
   const handle = useRef<HTMLDivElement>(null);
   const drag = useRef<{ pointerId: number; x: number; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const direction = edge === 'left' ? -1 : 1;
+  const label = edge === 'left' ? 'Ajustar largura do painel' : 'Ajustar largura do menu';
+  const title = edge === 'left' ? 'Arraste para ajustar a largura' : 'Arraste para ajustar a largura do menu';
 
   useEffect(() => {
     if (!dragging) return;
@@ -33,7 +40,7 @@ export function SidebarResizeHandle({ width, onResize }: { width: number; onResi
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
     const current = drag.current;
-    if (current && current.pointerId === event.pointerId) onResize(sidebarWidth(current.width + event.clientX - current.x));
+    if (current && current.pointerId === event.pointerId) onResize(sidebarWidth(current.width + direction * (event.clientX - current.x)));
   };
   const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' && drag.current) {
@@ -41,9 +48,10 @@ export function SidebarResizeHandle({ width, onResize }: { width: number; onResi
       finish();
     } else if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
-      onResize(event.key === 'Home' ? SIDEBAR_MIN : event.key === 'End' ? SIDEBAR_MAX : sidebarWidth(width + (event.key === 'ArrowRight' ? 8 : -8)));
+      event.stopPropagation();
+      onResize(event.key === 'Home' ? SIDEBAR_MIN : event.key === 'End' ? SIDEBAR_MAX : sidebarWidth(width + direction * (event.key === 'ArrowRight' ? 8 : -8)));
     }
   };
 
-  return <div ref={handle} className={`sidebar-resize-handle ${dragging ? 'is-dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label={t("Ajustar largura do menu")} aria-controls="main-sidebar" aria-valuemin={SIDEBAR_MIN} aria-valuemax={SIDEBAR_MAX} aria-valuenow={width} aria-valuetext={t('{0} pixels',[width])} tabIndex={0} title={t("Arraste para ajustar a largura do menu")} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onKeyDown={keyDown}/>;
+  return <div ref={handle} className={`sidebar-resize-handle ${className} ${dragging ? 'is-dragging' : ''}`} role="separator" aria-orientation="vertical" aria-label={t(label)} aria-controls={controls} aria-valuemin={SIDEBAR_MIN} aria-valuemax={SIDEBAR_MAX} aria-valuenow={width} aria-valuetext={t('{0} pixels',[width])} tabIndex={0} title={t(title)} onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} onLostPointerCapture={finish} onKeyDown={keyDown}/>;
 }

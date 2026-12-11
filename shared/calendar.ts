@@ -14,6 +14,23 @@ function utcDate(year: number, month: number, day: number) {
 }
 const dateText = (date: Date) => date.toISOString().split('T')[0];
 
+/** Calendar quarters intersecting the visible timeline, measured in UTC days. */
+export function quarterTicks(start: number, end: number): { date: number; next: number; label: string; year: string }[] {
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+  const first = new Date(start);
+  const quarter = utcDate(first.getUTCFullYear(), Math.floor(first.getUTCMonth() / 3) * 3, 1);
+  quarter.setUTCHours(12);
+  const ticks = [];
+  while (+quarter < end) {
+    const year = String(quarter.getUTCFullYear());
+    const label = `Q${quarter.getUTCMonth() / 3 + 1}`;
+    const date = Math.max(start, +quarter);
+    quarter.setUTCMonth(quarter.getUTCMonth() + 3);
+    ticks.push({ date, next: Math.min(end, +quarter), label, year });
+  }
+  return ticks;
+}
+
 function weekOf(date: Date): { week: number; year: number } {
   const thursday = new Date(+date);
   thursday.setUTCDate(thursday.getUTCDate() + 3 - (thursday.getUTCDay() + 6) % 7);

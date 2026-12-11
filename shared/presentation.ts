@@ -56,6 +56,12 @@ export const ACTIVITY_LEGEND_KEYS:Record<Activity['status'],typeof LEGEND_STATUS
 export function activityPresentation(meta:PlanDocument['meta'],status:Activity['status']) {
  return legendSettings(meta).statuses.find(item=>item.key===ACTIVITY_LEGEND_KEYS[status])!;
 }
+
+export function activityLegendColorPatch(fill: string): Pick<Activity, 'fillColor' | 'borderColor'> | undefined {
+ const palette = LEGEND_STATUSES.find(item => item.fill === fill.toUpperCase());
+ if (palette) return {fillColor:palette.fill,borderColor:palette.stroke};
+ if (!fill) return {fillColor:undefined,borderColor:undefined};
+}
 /** Tint and shade only drawing faces; status colors remain exactly the legend palette. */
 export function shadeColor(color:string,amount:number) {
  const target=amount>=0?255:0,ratio=Math.min(1,Math.abs(amount));

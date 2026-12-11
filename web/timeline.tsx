@@ -1,9 +1,11 @@
-import { t, localeTag } from './i18n';
+import { t, getLocale, translate, type Locale } from './i18n';
+import { languageTag } from '../shared/locale';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { PRODUCT_NAME } from '../shared/brand';
 import type { Anchor, Plan, Activity, Component, TimelineEvent, TimelineAnnotation } from '../shared/types';
 import { Icon, Modal } from './ui';
 import { today } from './api';
+import { quarterTicks } from '../shared/calendar';
 import { addDays, resolveAnchor as resolveTimeAnchor } from '../shared/time';
 import { editActivityDates, moveIcon, moveMarker, setComponentPosition } from '../shared/timeline-edit';
 import { ICON_OPTIONS, ICON_PATHS } from '../shared/activity-icons';
@@ -24,17 +26,19 @@ export const activityStyles: Record<Activity['status'], { fill: string; stroke: 
   attention: { fill: '#FFE79A', stroke: '#C79B17', label: 'Ongoing' },
 };
 function ActivityBar({ activity, look, x, y, width, height, fontScale, compact, drawingId }: { activity: Activity; look: {fill:string;stroke:string}; x: number; y: number; width: number; height: number; fontScale: number; compact: boolean; drawingId: string }) {
+  const fill = activity.fillColor || look.fill;
+  const stroke = activity.borderColor || look.stroke;
   const fontSize = Math.min(Math.min(compact ? 11 : 16, height * .7) * fontScale, height * .9) * .9;
   const bevel = Math.min(compact ? 4 : 7, width / 3, height * .3);
   const room = Math.max(0, Math.floor((width - bevel * 2 - 8) / (fontSize * .56)));
   const label = activity.name.length > room ? (room > 1 ? activity.name.slice(0, room - 1) + '…' : '') : activity.name;
   return <g className="activity-relief">
-    <rect className="activity-bar" data-status-fill={look.fill} x={x} y={y} width={width} height={height} fill={`url(#${drawingId}-activity-${activity.status})`} stroke={look.stroke} strokeWidth="1.2" filter={`url(#${drawingId}-bar-shadow)`}/>
-    <polygon className="activity-bevel-left" points={`${x},${y} ${x + bevel},${y + bevel / 2} ${x + bevel},${y + height - bevel / 2} ${x},${y + height}`} fill={shadeColor(look.fill,.35)}/>
-    <polygon className="activity-bevel-right" points={`${x + width},${y} ${x + width - bevel},${y + bevel / 2} ${x + width - bevel},${y + height - bevel / 2} ${x + width},${y + height}`} fill={shadeColor(look.fill,-.2)}/>
-    <path className="activity-highlight" d={`M${x + 1} ${y + 1}H${x + width - 1}`} stroke={shadeColor(look.fill,.5)} strokeWidth="1.5"/>
-    <path d={`M${x + 1} ${y + height - 1}H${x + width - 1}`} stroke={look.stroke} strokeWidth="1"/>
-    <text className="activity-bar-label" x={x + width / 2} y={y + height / 2} dominantBaseline="central" textAnchor="middle" fill="#28364A" fontFamily="Arial, sans-serif" fontSize={fontSize} fontWeight="700">{label}</text>
+    <rect className="activity-bar" data-status-fill={look.fill} x={x} y={y} width={width} height={height} fill={activity.fillColor || `url(#${drawingId}-activity-${activity.status})`} stroke={stroke} strokeWidth="1.2" filter={`url(#${drawingId}-bar-shadow)`}/>
+    <polygon className="activity-bevel-left" points={`${x},${y} ${x + bevel},${y + bevel / 2} ${x + bevel},${y + height - bevel / 2} ${x},${y + height}`} fill={shadeColor(fill,.35)}/>
+    <polygon className="activity-bevel-right" points={`${x + width},${y} ${x + width - bevel},${y + bevel / 2} ${x + width - bevel},${y + height - bevel / 2} ${x + width},${y + height}`} fill={shadeColor(fill,-.2)}/>
+    <path className="activity-highlight" d={`M${x + 1} ${y + 1}H${x + width - 1}`} stroke={shadeColor(fill,.5)} strokeWidth="1.5"/>
+    <path d={`M${x + 1} ${y + height - 1}H${x + width - 1}`} stroke={stroke} strokeWidth="1"/>
+    <text className="activity-bar-label" x={x + width / 2} y={y + height / 2} dominantBaseline="central" textAnchor="middle" fill={activity.textColor || "#28364A"} fontFamily="Arial, sans-serif" fontSize={fontSize} fontWeight="700">{label}</text>
   </g>;
 }
 type DragKind='component'|'move'|'start'|'end'|'marker'|'icon'|'annotation'|'row-size'|'panel-size';
@@ -45,7 +49,8 @@ export function svgPointer(svg:SVGSVGElement,clientX:number,clientY:number){
   const rect=svg.getBoundingClientRect(),box=svg.viewBox.baseVal;
   return {x:(clientX-rect.left)*box.width/Math.max(1,rect.width),y:(clientY-rect.top)*box.height/Math.max(1,rect.height)};
 }
-export function TimelineSvg({ plan:sourcePlan, compact = false, componentId, onActivity, onEvent, editable=false, onPlanChange, textTool=false, onTextPoint, onAnnotationEdit }: { plan: Plan; compact?: boolean; componentId?: string; onActivity?: (item: Activity) => void; onEvent?: (event: TimelineEvent) => void; editable?:boolean; onPlanChange?:(plan:Plan)=>void; textTool?:boolean; onTextPoint?:(date:string,y:number)=>void; onAnnotationEdit?:(item:TimelineAnnotation)=>void }) {
+export function TimelineSvg({ plan:sourcePlan, locale = getLocale(), compact = false, componentId, onActivity, onEvent, editable=false, onPlanChange, textTool=false, onTextPoint, onAnnotationEdit }: { plan: Plan; locale?: Locale; compact?: boolean; componentId?: string; onActivity?: (item: Activity) => void; onEvent?: (event: TimelineEvent) => void; editable?:boolean; onPlanChange?:(plan:Plan)=>void; textTool?:boolean; onTextPoint?:(date:string,y:number)=>void; onAnnotationEdit?:(item:TimelineAnnotation)=>void }) {
+  const t = (source: string, params?: readonly unknown[]) => translate(locale, source, params);
   const [preview,setPreview]=useState<Plan|null>(null),svgRef=useRef<SVGSVGElement>(null),drag=useRef<Drag|null>(null),previewRef=useRef<Plan|null>(null),suppressClick=useRef(false);
   const canEdit=editable&&!!onPlanChange&&!compact;
   const abort=()=>{drag.current=null;previewRef.current=null;setPreview(null);};
@@ -56,8 +61,8 @@ export function TimelineSvg({ plan:sourcePlan, compact = false, componentId, onA
   const drawingId = 'pdp-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const chartStart = Number.isFinite(time(doc.meta.chartStart)) ? time(doc.meta.chartStart) : time(today());
   const chartEnd = Number.isFinite(time(doc.meta.chartEnd)) ? Math.max(chartStart + DAY, time(doc.meta.chartEnd)) : chartStart + 365 * DAY;
-  const rows = doc.components.filter(c => !componentId || c.id === componentId).sort((a, b) => a.order - b.order).flatMap<{ component: Component; activity?: Activity; first: boolean }>(c => {
-    const activities = doc.activities.filter(a => a.componentId === c.id).sort((a, b) => a.lane - b.lane);
+  const rows = doc.components.filter(c => !c.hidden && (!componentId || c.id === componentId)).sort((a, b) => a.order - b.order).flatMap<{ component: Component; activity?: Activity; first: boolean }>(c => {
+    const activities = doc.activities.filter(a => !a.hidden && a.componentId === c.id).sort((a, b) => a.lane - b.lane);
     return activities.length ? activities.map((activity, index) => ({ component: c, activity, first: index === 0 })) : [{ component: c, activity: undefined, first: true }];
   });
   const explicit = (key: string) => doc.meta.layout?.[key] !== undefined;
@@ -84,9 +89,10 @@ export function TimelineSvg({ plan:sourcePlan, compact = false, componentId, onA
   const xPos = (date: string) => panel + Math.max(0, Math.min(chartWidth, (time(date) - chartStart) / (chartEnd - chartStart) * chartWidth));
   const months: { date: number; next: number; label: string; year: string }[] = [];
   const startMonth = new Date(chartStart); startMonth.setUTCDate(1);
-  for (let date = startMonth.getTime(), count = 0; date < chartEnd && count < 120; count++) {
+  if (doc.meta.axisMode === 'quarter') months.push(...quarterTicks(chartStart, chartEnd));
+  for (let date = startMonth.getTime(), count = 0; doc.meta.axisMode === 'month' && date < chartEnd && count < 120; count++) {
     const d = new Date(date), next = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 12);
-    months.push({ date: Math.max(chartStart, date), next: Math.min(chartEnd, next), label: d.toLocaleDateString(localeTag(), { month: 'short', timeZone: 'UTC' }).replace('.', ''), year: String(d.getUTCFullYear()) }); date = next;
+    months.push({ date: Math.max(chartStart, date), next: Math.min(chartEnd, next), label: d.toLocaleDateString(languageTag(locale), { month: 'short', timeZone: 'UTC' }).replace('.', ''), year: String(d.getUTCFullYear()) }); date = next;
   }
   if (doc.meta.axisMode === 'week') {
     months.length = 0;
@@ -224,7 +230,7 @@ export function TimelineSvg({ plan:sourcePlan, compact = false, componentId, onA
           <ActivityBar activity={activity} look={look} x={xPos(start)} y={barY} width={Math.max(4, xPos(end) - xPos(start))} height={barHeight} fontScale={fontScale} compact={compact} drawingId={drawingId}/>
           {markerRows[index].map(({marker,date,x,label,labelX,level})=>{
             const offset=level*markerRowHeight, tipY=barY-offset,size=font(compact?5:7);
-            const dateParts=new Intl.DateTimeFormat(localeTag(),{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).formatToParts(new Date(time(date)));
+            const dateParts=new Intl.DateTimeFormat(languageTag(locale),{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).formatToParts(new Date(time(date)));
             const datePart=(kind:Intl.DateTimeFormatPartTypes)=>dateParts.find(part=>part.type===kind)?.value||'';
             const monthLabel=datePart('month').replaceAll('.','');
             const dateLabel=`${datePart('day')}/${monthLabel.charAt(0).toUpperCase()+monthLabel.slice(1)}/${datePart('year')}`;
@@ -260,7 +266,7 @@ export function TimelineSvg({ plan:sourcePlan, compact = false, componentId, onA
     {canEdit&&<><rect className="timeline-handle panel-resize" x={panel-4} y={top} width={8} height={Math.max(20,height-top-28)} fill="#243782" opacity=".2" onPointerDown={event=>begin(event,'panel-size','',undefined,'',panel)}><title>{t("Arraste para ajustar largura dos componentes")}</title></rect><rect className="timeline-handle row-resize" x={12} y={height-32} width={panel-24} height={8} rx={3} fill="#243782" opacity=".4" onPointerDown={event=>begin(event,'row-size','',undefined,'',rowHeight)}><title>{t("Arraste para ajustar altura das linhas")}</title></rect></>}
   </svg>;
 }
-export function Timeline({ plan, onActivity, onEvent,editable=false,onPlanChange }: { plan: Plan; onActivity?: (item: Activity) => void; onEvent?: (event: TimelineEvent) => void; editable?:boolean; onPlanChange?:(plan:Plan)=>void }) {
+export function Timeline({ plan, locale, onActivity, onEvent,editable=false,onPlanChange }: { plan: Plan; locale?: Locale; onActivity?: (item: Activity) => void; onEvent?: (event: TimelineEvent) => void; editable?:boolean; onPlanChange?:(plan:Plan)=>void }) {
   const [zoom, setZoom] = useState(1); const root = useRef<HTMLDivElement>(null);
   const [direct,setDirect]=useState(false),[textTool,setTextTool]=useState(false),[undo,setUndo]=useState<Plan[]>([]),[redo,setRedo]=useState<Plan[]>([]),[note,setNote]=useState<TimelineAnnotation|null>(null);
   const expected=useRef(plan),planId=useRef(plan.id),noteInput=useRef<HTMLTextAreaElement>(null);
@@ -273,5 +279,5 @@ export function Timeline({ plan, onActivity, onEvent,editable=false,onPlanChange
   const meta = plan.document.meta, explicitWidth = meta.layout?.[meta.axisMode === 'week' ? 'week_w' : 'month_w'] !== undefined;
   const days = Math.max(1, (time(meta.chartEnd) - time(meta.chartStart)) / DAY);
   const minimumWidth = explicitWidth ? dimension(meta, 'panel_w') + (meta.axisMode === 'week' ? Math.min(5000, Math.ceil(days / 7) * dimension(meta, 'week_w')) : Math.ceil(days / 30.44) * dimension(meta, 'month_w')) : meta.axisMode === 'week' ? dimension(meta, 'panel_w') + Math.max(1160, Math.min(5000, Math.ceil(days / 7) * dimension(meta, 'week_w'))) : 840;
-  return <div className="timeline-preview" ref={root}><div className="preview-toolbar"><div className="zoom-controls"><button onClick={() => setZoom(value => Math.max(.5, value - .1))} aria-label={t("Diminuir zoom")}><Icon name="minus" size={14}/></button><span>{Math.round(zoom * 100)}%</span><button onClick={() => setZoom(value => Math.min(3, value + .1))} aria-label={t("Aumentar zoom")}><Icon name="plus" size={14}/></button><button onClick={() => setZoom(1)}>{t("Largura")}</button><button onClick={() => setZoom(1.5)}>150%</button></div>{editable&&onPlanChange&&<div className="timeline-edit-tools"><button className="small-button" aria-pressed={direct} onClick={()=>{setDirect(!direct);setTextTool(false);}}>{t("Editar com mouse")}</button>{direct&&<><button className="small-button" aria-pressed={textTool} onClick={()=>setTextTool(!textTool)}>{t("Texto")}</button><button className="small-button" disabled={!undo.length} aria-label={t("Desfazer edição direta")} onClick={()=>restore('undo')}>↶</button><button className="small-button" disabled={!redo.length} aria-label={t("Refazer edição direta")} onClick={()=>restore('redo')}>↷</button></>}</div>}<span className="preview-info">{count}{t(" elementos · atualização em tempo real")}</span><button className="small-button" onClick={() => root.current?.requestFullscreen()}>{t("Tela cheia")}</button></div>{direct&&editable&&<p className="timeline-edit-hint">{textTool ? t("Clique numa área livre do cronograma para inserir uma informação.") : t("Arraste componentes, barras, bordas, marcadores e ícones. Ajuste largura e altura nas alças azuis. Clique nas notas para editar.")} <span>{t("Esc cancela o arraste · Salvar registra as alterações.")}</span></p>}<div className="timeline-scroll"><div className="timeline-stage" style={{ width: `${zoom * 100}%`, minWidth: `${zoom * minimumWidth}px` }}><TimelineSvg plan={plan} onActivity={onActivity} onEvent={onEvent} editable={editable&&direct} onPlanChange={commit} textTool={textTool} onTextPoint={(date,y)=>{setNote({id:crypto.randomUUID(),text:'',date,y,color:'#28364A',fontSize:12});setTextTool(false);}} onAnnotationEdit={setNote}/></div></div>{note&&editable&&<Modal title={t("Informação no cronograma")} onClose={()=>setNote(null)}><form className="timeline-note-editor" onSubmit={event=>{event.preventDefault();if(!note.text.trim())return;const notes=plan.document.annotations||[],exists=notes.some(item=>item.id===note.id);commit({...plan,document:{...plan.document,annotations:exists?notes.map(item=>item.id===note.id?note:item):[...notes,note]}});setNote(null);}}><label>{t("Texto")}<textarea ref={noteInput} value={note.text} maxLength={500} required onChange={event=>setNote({...note,text:event.target.value})}/></label><div className="timeline-note-fields"><label>{t("Cor")}<input type="color" value={note.color||'#28364A'} onChange={event=>setNote({...note,color:event.target.value})}/></label><label>{t("Tamanho da fonte")}<input type="number" min={8} max={30} value={note.fontSize||12} onChange={event=>setNote({...note,fontSize:Math.max(8,Math.min(30,Number(event.target.value)||12))})}/></label></div><div className="timeline-note-actions">{plan.document.annotations?.some(item=>item.id===note.id)&&<button type="button" className="danger-button" onClick={()=>{commit({...plan,document:{...plan.document,annotations:plan.document.annotations?.filter(item=>item.id!==note.id)}});setNote(null);}}>{t("Excluir texto")}</button>}<button type="button" className="small-button" onClick={()=>setNote(null)}>{t("Cancelar")}</button><button type="submit" className="primary-button">{t("Aplicar")}</button></div></form></Modal>}</div>;
+  return <div className="timeline-preview" ref={root}><div className="preview-toolbar"><div className="zoom-controls"><button onClick={() => setZoom(value => Math.max(.5, value - .1))} aria-label={t("Diminuir zoom")}><Icon name="minus" size={14}/></button><span>{Math.round(zoom * 100)}%</span><button onClick={() => setZoom(value => Math.min(3, value + .1))} aria-label={t("Aumentar zoom")}><Icon name="plus" size={14}/></button><button onClick={() => setZoom(1)}>{t("Largura")}</button><button onClick={() => setZoom(1.5)}>150%</button></div>{editable&&onPlanChange&&<div className="timeline-edit-tools"><button className="small-button" aria-pressed={direct} onClick={()=>{setDirect(!direct);setTextTool(false);}}>{t("Editar com mouse")}</button>{direct&&<><button className="small-button" aria-pressed={textTool} onClick={()=>setTextTool(!textTool)}>{t("Texto")}</button><button className="small-button" disabled={!undo.length} aria-label={t("Desfazer edição direta")} onClick={()=>restore('undo')}>↶</button><button className="small-button" disabled={!redo.length} aria-label={t("Refazer edição direta")} onClick={()=>restore('redo')}>↷</button></>}</div>}<span className="preview-info">{count}{t(" elementos · atualização em tempo real")}</span><button className="small-button" onClick={() => root.current?.requestFullscreen()}>{t("Tela cheia")}</button></div>{direct&&editable&&<p className="timeline-edit-hint">{textTool ? t("Clique numa área livre do cronograma para inserir uma informação.") : t("Arraste componentes, barras, bordas, marcadores e ícones. Ajuste largura e altura nas alças azuis. Clique nas notas para editar.")} <span>{t("Esc cancela o arraste · Salvar registra as alterações.")}</span></p>}<div className="timeline-scroll"><div className="timeline-stage" style={{ width: `${zoom * 100}%`, minWidth: `${zoom * minimumWidth}px` }}><TimelineSvg plan={plan} locale={locale} onActivity={onActivity} onEvent={onEvent} editable={editable&&direct} onPlanChange={commit} textTool={textTool} onTextPoint={(date,y)=>{setNote({id:crypto.randomUUID(),text:'',date,y,color:'#28364A',fontSize:12});setTextTool(false);}} onAnnotationEdit={setNote}/></div></div>{note&&editable&&<Modal title={t("Informação no cronograma")} onClose={()=>setNote(null)}><form className="timeline-note-editor" onSubmit={event=>{event.preventDefault();if(!note.text.trim())return;const notes=plan.document.annotations||[],exists=notes.some(item=>item.id===note.id);commit({...plan,document:{...plan.document,annotations:exists?notes.map(item=>item.id===note.id?note:item):[...notes,note]}});setNote(null);}}><label>{t("Texto")}<textarea ref={noteInput} value={note.text} maxLength={500} required onChange={event=>setNote({...note,text:event.target.value})}/></label><div className="timeline-note-fields"><label>{t("Cor")}<input type="color" value={note.color||'#28364A'} onChange={event=>setNote({...note,color:event.target.value})}/></label><label>{t("Tamanho da fonte")}<input type="number" min={8} max={30} value={note.fontSize||12} onChange={event=>setNote({...note,fontSize:Math.max(8,Math.min(30,Number(event.target.value)||12))})}/></label></div><div className="timeline-note-actions">{plan.document.annotations?.some(item=>item.id===note.id)&&<button type="button" className="danger-button" onClick={()=>{commit({...plan,document:{...plan.document,annotations:plan.document.annotations?.filter(item=>item.id!==note.id)}});setNote(null);}}>{t("Excluir texto")}</button>}<button type="button" className="small-button" onClick={()=>setNote(null)}>{t("Cancelar")}</button><button type="submit" className="primary-button">{t("Aplicar")}</button></div></form></Modal>}</div>;
 }

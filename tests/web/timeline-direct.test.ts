@@ -13,9 +13,9 @@ function fixture():Plan{
  return {id:'direct-test',name:'Plano',type:'module',illustrative:false,region:'SA',ownerId:'tester',classification:'C2',status:'on_track',sopDate:'',version:1,programIds:[],folderIds:[],document,createdAt:'2026-01-01T12:00:00Z',updatedAt:'2026-01-01T12:00:00Z'};
 }
 describe('personalização direta do cronograma',()=>{
- it('renderiza seis ícones vetoriais e localização com semana ISO, sem modificar o documento',()=>{
+ it('renderiza todos os ícones vetoriais e localização com semana ISO, sem modificar o documento',()=>{
   const plan=fixture(),before=JSON.stringify(plan),html=renderToStaticMarkup(createElement(TimelineSvg,{plan}));
-  expect(html.match(/data-icon-id=/g)).toHaveLength(6);expect(html).toContain('>Wk 23</text>');expect(html).toContain('fill-rule="evenodd"');expect(JSON.stringify(plan)).toBe(before);
+  expect(html.match(/data-icon-id=/g)).toHaveLength(ICON_OPTIONS.length);expect(html).toContain('>Wk 23</text>');expect(html).toContain('fill-rule="evenodd"');expect(JSON.stringify(plan)).toBe(before);
  });
  it('usa a cor configurada da estrela e mantém a data como posição horizontal',()=>{
   const plan=fixture();plan.document.activities[0].icons=[{id:'star',kind:'star',color:'#D83D48',when:{kind:'absolute',date:'2026-05-04'}}];

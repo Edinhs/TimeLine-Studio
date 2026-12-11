@@ -1,10 +1,10 @@
-import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { isValidElement, Suspense, type ReactElement, type ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { demoSeed } from '../fixtures/demo-seed';
 import type { Bootstrap } from '../../shared/types';
 import { activeNavigationPage, routePlanId, samePlanWorkspace, type AppContextValue, type Route } from '../../web/context';
 import App from '../../web/App';
-import { PlanWorkspace } from '../../web/workspace';
+import { PlanWorkspace } from '../../web/plan-workspace-route';
 import { AssistantPanel } from '../../web/operations';
 import { PresentationsHub } from '../../web/presentations-hub';
 import { setLocale } from '../../web/i18n';
@@ -29,7 +29,6 @@ vi.mock('react', async importOriginal => {
   };
 });
 vi.mock('../../web/api', async importOriginal => ({ ...await importOriginal<typeof import('../../web/api')>(), api: vi.fn(async () => harness.states[0]) }));
-vi.mock('../../web/workspace', () => ({ PlanWorkspace: () => null }));
 
 type Element = ReactElement<any>;
 function elements(node: ReactNode): Element[] {
@@ -104,15 +103,17 @@ describe('navegação global Apresentação', () => {
     const { nodes } = render({ page: 'home' });
     expect(nodes.find(node => node.props.className === 'brand')!.props['aria-label']).toBe('TimeLine Studio · Início');
     const launcher = nodes.find(node => node.props.className === 'assistant-launcher')!;
-    expect(elements(launcher).find(node => node.type === 'span')!.props.children).toEqual(['Assistente ', 'TimeLine']);
+    expect(launcher.props['aria-label']).toBe('Assistente TimeLine');
   });
   it('ordena o menu por prioridade de ação, planejamento, acompanhamento e apoio', () => {
     const { nodes } = render({ page: 'home' });
     const sidebar = nodes.find(node => node.props['aria-label'] === 'Navegação principal')!;
     expect(elements(sidebar).filter(node => node.type === 'button').map(node => node.props['aria-label'])).toEqual([
       'Início', 'Pendências', 'Planos', 'Programas', 'Gestão de riscos', 'Apresentação',
-      'Importações', 'Comunidade', 'Base de conhecimento', 'Sobre',
+      'Importações', 'Comunidade',
     ]);
+    const sidebarBottom = nodes.find(node => node.props.className === 'sidebar-bottom')!;
+    expect(elements(sidebarBottom).filter(node => node.type === 'button').map(node => node.props['aria-label'])).toEqual(['Sobre']);
   });
   it.each([
     { page: 'plan', id: 'one', tab: 'project' },
@@ -169,8 +170,10 @@ describe('navegação global Apresentação', () => {
     const after = render({ page: 'presentation', id: 'one' });
     const previousMain = before.nodes.find(node => node.type === 'main')!, nextMain = after.nodes.find(node => node.type === 'main')!;
     const previousChildren = previousMain.props.children as ReactNode[], nextChildren = nextMain.props.children as ReactNode[];
-    const slot = previousChildren.findIndex(node => isValidElement(node) && node.type === PlanWorkspace);
-    const previous = previousChildren[slot] as Element, next = nextChildren[slot] as Element;
+    const slot = previousChildren.findIndex(node => isValidElement(node) && node.type === Suspense);
+    const previousBoundary = previousChildren[slot] as Element, nextBoundary = nextChildren[slot] as Element;
+    expect(nextBoundary.type).toBe(previousBoundary.type);
+    const previous = previousBoundary.props.children as Element, next = nextBoundary.props.children as Element;
     expect(next.type).toBe(previous.type); expect(next.key).toBe('one'); expect(next.key).toBe(previous.key);
     expect(next.props.tab).toBe('presentation');
     expect(after.context.navigate({ page: 'plan', id: 'one', tab: 'timeline' })).toBe(true);
@@ -241,5 +244,19 @@ describe('navegação global Apresentação', () => {
     expect(samePlanWorkspace({ page: 'program', id: 'one' }, { page: 'presentation', id: 'one' })).toBe(false);
     expect(routePlanId({ page: 'presentation' })).toBeUndefined();
     expect(activeNavigationPage({ page: 'plan', id: 'one', tab: 'project' })).toBe('library');
+  });
+  it('na tabela de planos, Abrir plano abre o Editor visual e a seta Detalhar abre Marcos e eventos', () => {
+    const { nodes } = render({ page: 'home' });
+    const homeNode = nodes.find(node => typeof node.type === 'function' && node.type.name === 'Home')!;
+    const homeNodes = elements((homeNode.type as (props: any) => ReactNode)(homeNode.props));
+    const tableNode = homeNodes.find(node => typeof node.type === 'function' && node.type.name === 'PlanTable')!;
+    const tableNodes = elements((tableNode.type as (props: any) => ReactNode)(tableNode.props));
+    const plan = tableNode.props.plans[0];
+    const openBtn = tableNodes.find(node => node.type === 'button' && node.props.children === 'Abrir plano')!;
+    const arrowBtn = tableNodes.find(node => node.type === 'button' && node.props['aria-label'] === `Detalhar ${plan.name}`)!;
+    openBtn.props.onClick();
+    expect(location.hash).toBe(`#/plan/${plan.id}/studio`);
+    arrowBtn.props.onClick();
+    expect(location.hash).toBe(`#/plan/${plan.id}/milestones`);
   });
 });

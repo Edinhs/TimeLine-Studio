@@ -35,12 +35,29 @@ function CatalogImageEvidence({ image }: { image: VehicleCatalogImage }) {
 }
 
 export function VehicleCatalogGallery({ model, value, onSelect }: { model: VehicleCatalogModel; value?: PlanCoverImage; onSelect: (image: PlanCoverImage) => void }) {
-  const card = (image: VehicleCatalogImage | undefined, label: string, id: string, sourceUrl: string, year?: number) => <div key={id} className="plan-cover-catalog-card"><button type="button" className="plan-cover-option" disabled={!image} aria-pressed={!!image && value?.kind==='catalog' && value.imageId===image.id} onClick={()=>{if(image)onSelect({kind:'catalog',imageId:image.id});}}>{image?<img src={image.src} alt="" loading="lazy" decoding="async"/>:<span className="plan-cover-image-pending">{t('Imagem pendente')}</span>}<span>{label}</span>{year&&<small>{t('Ano-modelo {0}',[year])}</small>}</button>{image?<CatalogImageEvidence image={image}/>:<a href={sourceUrl} target="_blank" rel="noopener noreferrer">{t('Fonte oficial')}</a>}</div>;
-  return <div className="plan-cover-catalog"><div className="plan-cover-catalog-status"><strong>{t(model.status==='confirmed'?'Versões 2027 confirmadas':'Versões 2027 ainda não confirmadas')}</strong><small>{t('Consulta em {0}',[model.checkedAt])}</small></div>
-    {model.notes.length>0&&<ul className="plan-cover-catalog-notes">{model.notes.map((note,index)=><li key={index}>{note}</li>)}</ul>}
-    {model.sourceUrls.length>0&&<div className="plan-cover-catalog-sources">{model.sourceUrls.map((url,index)=><a key={url} href={url} target="_blank" rel="noopener noreferrer">{t('Fonte oficial')} {model.sourceUrls.length>1?index+1:''}</a>)}</div>}
-    {model.versions.length>0?<div className="plan-cover-gallery" role="group" aria-label={t('Versões do modelo')}>{model.versions.map(version=>card(version.image,version.label,version.id,version.sourceUrl,version.modelYear))}</div>:<p>{t('Nenhuma versão 2027 confirmada nas fontes consultadas.')}</p>}
-    {model.previewImage&&<div className="plan-cover-model-preview"><p>{t('Prévia do modelo anunciado; não confirma uma versão 2027.')}</p>{card(model.previewImage,model.previewImage.label,model.previewImage.id,model.previewImage.sourceUrl)}</div>}
+  const versions = model.versions.map(version => ({ key: version.id, label: version.label, image: version.image, year: version.modelYear }));
+  const options = model.previewImage ? [...versions, { key: model.previewImage.id, label: model.previewImage.label, image: model.previewImage, year: undefined }] : versions;
+  const current = value?.kind === 'catalog' ? options.find(option => option.image?.id === value.imageId)?.key ?? '' : '';
+  return <div className="plan-cover-catalog">
+    <label className="plan-cover-model-filter">{t('Versões do modelo')}
+      <select value={current} disabled={!options.some(option => option.image)} onChange={event => {
+        const image = options.find(option => option.key === event.target.value)?.image;
+        if (image) onSelect({ kind: 'catalog', imageId: image.id });
+      }}>
+        <option value="" disabled>{t('Escolher versão')}</option>
+        {options.map(option => <option key={option.key} value={option.key} disabled={!option.image}>
+          {option.label}{option.year ? ` · ${t('Ano-modelo {0}', [option.year])}` : ''}{!option.image ? ` · ${t('Imagem pendente')}` : ''}
+        </option>)}
+      </select>
+    </label>
+    <details className="plan-cover-catalog-details">
+      <summary>{t(model.status==='confirmed'?'Versões 2027 confirmadas':'Versões 2027 ainda não confirmadas')}</summary>
+      <small>{t('Consulta em {0}', [model.checkedAt])}</small>
+      {model.versions.length === 0 && <p>{t('Nenhuma versão 2027 confirmada nas fontes consultadas.')}</p>}
+      {model.previewImage && <p>{t('Prévia do modelo anunciado; não confirma uma versão 2027.')}</p>}
+      {model.notes.length > 0 && <ul className="plan-cover-catalog-notes">{model.notes.map((note, index) => <li key={index}>{note}</li>)}</ul>}
+      <div className="plan-cover-catalog-sources">{model.sourceUrls.map((url, index) => <a key={url} href={url} target="_blank" rel="noopener noreferrer">{t('Fonte oficial')} {model.sourceUrls.length > 1 ? index + 1 : ''}</a>)}</div>
+    </details>
   </div>;
 }
 
@@ -55,25 +72,51 @@ export function CreationCoverPicker({ value, context, disabled, onChange, onBusy
 export function PlanCoverEditor({ value, editable, onChange, context='plan', mode='editor', onBusyChange }: PlanCoverEditorProps) {
   const [error,setError] = useState(''), [busy,setBusy] = useState(false);
   const [gallery,setGallery] = useState<'catalog'|'illustrations'>(()=>value?.kind==='preset'||!VEHICLE_CATALOG.length?'illustrations':'catalog');
-  const [modelId,setModelId] = useState<string>(()=>value?.kind==='catalog'?VEHICLE_CATALOG.find(model=>model.previewImage?.id===value.imageId||model.versions.some(version=>version.image?.id===value.imageId))?.modelId||'fiat-argo':'fiat-argo');
+  const [modelId,setModelId] = useState<string>(()=>(value?.kind==='catalog'?VEHICLE_CATALOG.find(model=>model.previewImage?.id===value.imageId||model.versions.some(version=>version.image?.id===value.imageId))?.modelId:undefined) ?? VEHICLE_CATALOG[0]?.modelId ?? '');
+  const [catalogPending, setCatalogPending] = useState(false);
   const request = useRef(0), canEdit = useRef(editable), alive = useRef(true), busyListener = useRef(onBusyChange);canEdit.current = editable;busyListener.current=onBusyChange;
   const changeBusy = (value: boolean) => { setBusy(value);busyListener.current?.(value); };
   useEffect(()=>{alive.current=true;return ()=>{alive.current=false;request.current++;busyListener.current?.(false);};},[]);
   useEffect(()=>{if(!editable){request.current++;changeBusy(false);}},[editable]);
-  const select = (image?: PlanCoverImage) => { if(!editable)return;request.current++;changeBusy(false);setError('');onChange(image); };
+  const select = (image?: PlanCoverImage) => { if(!editable)return;request.current++;changeBusy(false);setError('');setCatalogPending(false);onChange(image); };
   const upload = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];event.target.value='';if(!file||!editable)return;
     const token=++request.current;changeBusy(true);setError('');
-    try { const image=await preparePlanImage(file);if(alive.current&&canEdit.current&&token===request.current)onChange(image); }
+    try { const image=await preparePlanImage(file);if(alive.current&&canEdit.current&&token===request.current){setCatalogPending(false);onChange(image);} }
     catch(cause) { if(alive.current&&token===request.current)setError(cause instanceof Error?cause.message:t('Não foi possível ler a imagem.')); }
     finally { if(alive.current&&token===request.current)changeBusy(false); }
   };
   const catalogImage=value?.kind==='catalog'?vehicleCatalogImage(value.imageId):undefined, model=VEHICLE_CATALOG.find(row=>row.modelId===modelId);
   const source=planCoverSource(value), label=value?.kind==='preset'?VEHICLE_PRESETS.find(row=>row.id===value.presetId)?.label:value?.kind==='upload'?value.name:catalogImage?.label||t('Imagem padrão');
-  return <div className="plan-cover-editor"><figure className="plan-cover-preview"><img src={source||'/assets/hero.png'} alt={t(context==='plan'?'Prévia da imagem do plano':'Prévia da imagem do programa')}/><figcaption>{label}{catalogImage&&<CatalogImageEvidence image={catalogImage}/>}</figcaption></figure>
+  return <div className="plan-cover-editor">
+    {editable && catalogPending ? <p className="plan-cover-no-preview">{t('Nenhuma imagem disponível para este modelo.')}</p> :
+      <figure className="plan-cover-preview"><img src={source||'/assets/hero.png'} alt={t(context==='plan'?'Prévia da imagem do plano':'Prévia da imagem do programa')}/><figcaption>{label}{catalogImage&&<CatalogImageEvidence image={catalogImage}/>}</figcaption></figure>}
     {!editable&&value?.kind==='preset'&&<p>{t('Ilustrações geradas para identificação visual; não representam fotos oficiais nem especificações dos veículos.')}</p>}
-    {editable&&<><div className="plan-cover-gallery-tabs" role="group" aria-label={t('Origem da imagem')}>{VEHICLE_CATALOG.length>0&&<button type="button" aria-pressed={gallery==='catalog'} onClick={()=>setGallery('catalog')}>{t('Catálogo 2027')}</button>}<button type="button" aria-pressed={gallery==='illustrations'} onClick={()=>setGallery('illustrations')}>{t('Ilustrações')}</button></div>
-      {gallery==='catalog'?<><label className="plan-cover-model-filter">{t('Modelo do veículo')}<select value={modelId} onChange={event=>setModelId(event.target.value)}>{VEHICLE_CATALOG.map(row=><option key={row.modelId} value={row.modelId}>{row.modelLabel}</option>)}</select></label><p>{t(mode==='creation'?'Selecione uma imagem para registrar ao confirmar a criação. Cores e acessórios não são versões separadas.':'Selecione uma imagem disponível e salve as alterações do plano. Cores e acessórios não são versões separadas.')}</p>{model?<VehicleCatalogGallery model={model} value={value} onSelect={select}/>:<p>{t('Catálogo em preparação.')}</p>}</>:<><p>{t('Ilustrações geradas para identificação visual; não representam fotos oficiais nem especificações dos veículos.')}</p><div className="plan-cover-gallery" role="group" aria-label={t('Imagens preestabelecidas')}>{VEHICLE_PRESETS.map(preset=><button key={preset.id} type="button" className="plan-cover-option" aria-pressed={value?.kind==='preset'&&value.presetId===preset.id} onClick={()=>select({kind:'preset',presetId:preset.id})}><img src={preset.src} alt="" loading="lazy" decoding="async"/><span>{preset.label}</span></button>)}</div></>}
+    {editable&&<><div className="plan-cover-gallery-tabs" role="group" aria-label={t('Origem da imagem')}>{VEHICLE_CATALOG.length>0&&<button type="button" aria-pressed={gallery==='catalog'} onClick={()=>setGallery('catalog')}>{t('Catálogo 2027')}</button>}<button type="button" aria-pressed={gallery==='illustrations'} onClick={()=>{setGallery('illustrations');setCatalogPending(false);}}>{t('Ilustrações')}</button></div>
+      {gallery === 'catalog' ? <>
+        <label className="plan-cover-model-filter">{t('Modelo do veículo')}
+          <select value={modelId} onChange={event => {
+            const next = VEHICLE_CATALOG.find(row => row.modelId === event.target.value);
+            if (!next) return;
+            setModelId(next.modelId);
+            const image = next.versions.find(version => version.image)?.image ?? next.previewImage;
+            if (image) select({ kind: 'catalog', imageId: image.id });
+            else { request.current++; changeBusy(false); setCatalogPending(true); }
+          }}>{VEHICLE_CATALOG.map(row => <option key={row.modelId} value={row.modelId}>{row.modelLabel}</option>)}</select>
+        </label>
+        {model ? <VehicleCatalogGallery model={model} value={value} onSelect={select}/> : <p>{t('Catálogo em preparação.')}</p>}
+      </> : <>
+        <label className="plan-cover-model-filter">{t('Escolher veículo')}
+          <select value={value?.kind === 'preset' ? value.presetId : ''} onChange={event => {
+            const preset = VEHICLE_PRESETS.find(row => row.id === event.target.value);
+            if (preset) select({ kind: 'preset', presetId: preset.id });
+          }}>
+            <option value="" disabled>{t('Escolher veículo')}</option>
+            {VEHICLE_PRESETS.map(preset => <option key={preset.id} value={preset.id}>{preset.label}</option>)}
+          </select>
+        </label>
+        <p>{t('Ilustrações geradas para identificação visual; não representam fotos oficiais nem especificações dos veículos.')}</p>
+      </>}
       <label className="plan-cover-upload">{t('Enviar PNG ou JPEG')}<input type="file" accept="image/png,image/jpeg" aria-label={t(context==='plan'?'Enviar imagem do plano':'Enviar imagem do programa')} disabled={busy} onChange={upload}/></label><small>{t(mode==='creation'?'Até 8 MB na seleção. A imagem é reduzida para até 1200 px e 450 KB; transparência fica branca. Será registrada ao confirmar a criação.':'Até 8 MB na seleção. A imagem é reduzida para até 1200 px e 450 KB; transparência fica branca. Salve as alterações do plano para registrar.')}</small>
       {value&&<button type="button" className="small-button" onClick={()=>select()}>{t('Restaurar imagem padrão')}</button>}
       {busy&&<p role="status">{t('Preparando imagem…')}</p>}</>}

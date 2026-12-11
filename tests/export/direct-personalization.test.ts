@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import { buildCompactDisplayList, buildDisplayList, toSVG } from '../../lib/legacy-engine.mjs';
-import { createExportBytes, createOPRBytes, toLegacyPlan } from '../../lib/export';
+import { buildStudioDisplayList, createExportBytes, createOPRBytes, toLegacyPlan } from '../../lib/export';
 import { ICON_OPTIONS } from '../../shared/activity-icons';
 import { blankDocument } from '../../server/domain';
 import { legacyJson } from '../../server/imports';
@@ -19,7 +19,7 @@ function fixture():Plan {
 const variants=[['full',buildDisplayList],['compact',buildCompactDisplayList]] as const;
 
 describe('personalização direta nas exportações',()=>{
- it.each(variants)('%s conserva seis ícones vetoriais, cor personalizada e semana ISO',(_name,build)=>{
+ it.each(variants)('%s conserva os ícones vetoriais, cor personalizada e semana ISO',(_name,build)=>{
   const plan=fixture(),before=structuredClone(plan),legacy=toLegacyPlan(plan),legacyBefore=structuredClone(legacy),dl=build(legacy);
   const icons=dl.prims.filter((p:any)=>p.role==='activity-icon');
   expect(new Set(icons.map((p:any)=>p.iconKind))).toEqual(new Set(ICON_OPTIONS.map(option=>option.kind)));
@@ -85,7 +85,7 @@ describe('personalização direta nas exportações',()=>{
   const plan=fixture();plan.document.activities[0].icons=[
    {id:'before',kind:'star',when:{kind:'absolute',date:'2026-02-01'},offsetY:-135,color:'#AE37B5',label:'Antes livre'},
    {id:'after',kind:'star',when:{kind:'absolute',date:'2026-11-01'},offsetY:145,color:'#37AE85',label:'Depois livre'}];
-  const dl=buildDisplayList(toLegacyPlan(plan)),after:any=dl.prims.find((p:any)=>p.iconId==='after'),left=Math.min(...after.pts.map((pt:number[])=>pt[0])),top=Math.min(...after.pts.map((pt:number[])=>pt[1]));
+  const dl=buildStudioDisplayList(plan),after:any=dl.prims.find((p:any)=>p.iconId==='after'),left=Math.min(...after.pts.map((pt:number[])=>pt[0])),top=Math.min(...after.pts.map((pt:number[])=>pt[1]));
   const scale=Math.min(900/dl.width,425/dl.height),expectedX=Math.round((30+left*scale)*12700),expectedY=Math.round((75+top*scale)*12700);
   const pdf=new TextDecoder().decode(createExportBytes(plan,'pdf'));expect(pdf).toContain('Antes livre');expect(pdf).toContain('Depois livre');
   const pdfScale=Math.min((1190.55-2*28.35)/dl.width,(841.89-2*28.35-16)/dl.height);

@@ -51,7 +51,7 @@ describe('padronização visual do cronograma',()=>{
   expect(svg).toContain('Update: Outubro/2026');expect(svg).toContain('Responsável: Equipe de Produto');
   expect(Number(attr(update,'y'))).toBeGreaterThan(Number(attr(logo,'y'))+Number(attr(logo,'height')));expect(Number(attr(responsible,'y'))).toBeGreaterThan(Number(attr(update,'y')));expect(legend).toBeDefined();
  });
- it.each(Object.entries(DIMENSION_PRESETS))('preset %s mantém barras e atrasos dentro da linha e guias abaixo dos rótulos',(name,layout)=>{
+ it.each(Object.entries(DIMENSION_PRESETS))('preset %s mantém barras e atrasos dentro da linha e guias abaixo dos rótulos',(_name,layout)=>{
   const plan=fixture();plan.document.meta.layout={...layout};plan.document.activities[0].delays=[{start:'2026-08-01',end:'2026-08-15'}];const svg=render(plan),bar=shapes(svg,'rect','activity-bar')[0],delay=shapes(svg,'rect','activity-delay')[0],box=shapes(svg,'rect','component-box')[0];
   expect(Number(attr(bar,'height'))).toBeLessThanOrEqual(layout.bar_h);expect(Number(attr(bar,'height'))).toBeGreaterThan(0);expect(attr(delay,'y')).toBe(attr(bar,'y'));expect(attr(delay,'height')).toBe(attr(bar,'height'));
   expect(Number(attr(delay,'y'))+Number(attr(delay,'height'))-Number(attr(bar,'y'))).toBeLessThanOrEqual(layout.row_h);

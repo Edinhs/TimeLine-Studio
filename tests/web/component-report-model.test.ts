@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { demoSeed } from '../fixtures/demo-seed';
 import type { Activity, Deliverable, Risk } from '../../shared/types';
-import { defaultReport, presentationPages, reportFor, saveComponentReport, sectionActivities, removeReportActivityReferences } from '../../shared/opr';
+import { defaultReport, presentationPages, removeReportBox, reportFor, saveComponentReport, sectionActivities, removeReportActivityReferences } from '../../shared/opr';
+import { defaultSlideScene } from '../../shared/slide-scene';
 
 function fixture() {
   const plan = structuredClone(demoSeed().plans[0]);
@@ -13,6 +14,20 @@ function fixture() {
   return plan;
 }
 describe('One Page Report automático por componente', () => {
+  it('exclui apenas a caixa escolhida e mantém o gráfico quando a caixa do cronograma é removida', () => {
+    const plan = fixture();
+    plan.document.presentation = removeReportBox(plan.document, reportFor(plan, 'a'), 'software');
+    let elements = defaultSlideScene(plan, 'component:a').elements;
+    expect(elements.some(item => item.id === 'section-software-title')).toBe(false);
+    expect(elements.some(item => item.id === 'section-hardware-title')).toBe(true);
+    expect(reportFor(plan, 'b').sections.some(section => section.id === 'software')).toBe(true);
+
+    plan.document.presentation = removeReportBox(plan.document, reportFor(plan, 'a'), 'schedule');
+    elements = defaultSlideScene(plan, 'component:a').elements;
+    expect(elements.some(item => item.id === 'section-schedule-box')).toBe(false);
+    expect(elements.some(item => item.id === 'section-schedule-timeline')).toBe(true);
+    expect(reportFor(plan, 'a').sections[0]).toMatchObject({ id: 'schedule', visible: false });
+  });
   it('gera sete tópicos por componente em ordem estável sem modificar o plano nem copiar textos globais', () => {
     const plan = fixture(); plan.document.oprCards[0].text = 'Texto editorial global não atribuído';
     const before = structuredClone(plan), pages = presentationPages(plan);

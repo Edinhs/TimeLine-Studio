@@ -34,4 +34,5 @@ export interface PlanPresentation {
   slideEdits?: SlideEdit[];
   reports: ComponentReport[];
 }
-export interface PresentationSources { risks?: Risk[]; deliverables?: Deliverable[]; locale?: import('./locale.js').Locale }
+export const REPORT_MAX_SECTIONS = 12;
+export interface PresentationSources { risks?: Risk[]; deliverables?: Deliverable[]; locale?: import('./locale.js').Locale; responsibleName?: string }

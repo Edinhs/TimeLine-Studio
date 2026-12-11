@@ -5,6 +5,7 @@ import { demoSeed } from '../fixtures/demo-seed';
 import { defaultReport } from '../../shared/opr';
 import type { Plan, Risk } from '../../shared/types';
 import { PresentationView, type PresentationViewProps } from '../../web/plan-presentation';
+import { LanguageSelector } from '../../web/language-selector';
 
 function fixture(): Plan {
   const plan = structuredClone(demoSeed().plans[0]);
@@ -28,13 +29,15 @@ describe('Apresentação individual por componente', () => {
     expect(html).toContain('Software exclusivo Alpha');
     expect(html).not.toContain('Software exclusivo Beta');
     expect(html).toContain('Marco comum');
-    expect(html).toContain('2 página(s) de componente');
+    expect(html).not.toContain('Componente da apresentação');
+    expect(html).toMatch(/aria-current="step"[^>]*>[\s\S]*?<strong>Componente Alpha<\/strong>/);
+    expect(html).toContain('<strong>Componente Beta</strong>');
     expect(html).toContain('Componente Alpha [Fornecedor exemplo] – Gestão do projeto');
     expect(html).toContain('Situação: Em dia');
     expect(plan).toEqual(before);
   });
   it('mostra sete cards como objetos editáveis, com fontes automáticas recolhidas', () => {
-    const html = render(fixture(), { editing: true });
+    const html = render(fixture(), { editing: true, languageSelector: createElement(LanguageSelector, { label: 'Idioma do plano', onChange: vi.fn() }) });
     for (const title of ['Development Schedule', 'Sourcing status', 'Mechanical Development', 'Software Development', 'Hardware Design', 'EHE Validation', 'Functional requirements']) expect(html).toContain(title);
     expect((html.match(/data-slide-object="section-[^"]+-box"/g) || []).length).toBe(7);
     expect(html).toContain('Editor visual de slides');
@@ -44,6 +47,9 @@ describe('Apresentação individual por componente', () => {
     expect(html).toContain('Cor dos títulos');
     expect(html).toContain('Semáforo');
     expect(html).toContain('PNG ou JPEG (até 400 KB)');
+    const toolbar = html.slice(html.indexOf('role="toolbar"'), html.indexOf('class="slide-report-controls"'));
+    expect(toolbar).toContain('class="language-selector-icon"');
+    expect(toolbar).toContain('aria-label="Idioma do plano"');
   });
   it('oferece navegação e exportação em consulta mas impede personalização sem reserva', () => {
     const update = vi.fn(), onExport = vi.fn(), html = render(fixture(), { update, onExport });
@@ -64,7 +70,7 @@ describe('Apresentação individual por componente', () => {
     const plan = fixture(); plan.document.components = []; plan.document.activities = [];
     const html = render(plan);
     expect(html).toContain('Nenhum componente no plano');
-    expect(html).toContain('Adicione componentes em Atividades');
+    expect(html).toContain('Adicione um componente para gerar seu slide.');
     expect(html).not.toContain('class="report-page"');
     expect(html).not.toContain('Marco comum');
   });
@@ -79,7 +85,7 @@ describe('Apresentação individual por componente', () => {
     expect(html).toContain('Informação específica Alpha');
     expect(html).toContain('Situação: Atenção');
     expect(html).toContain('fill="#654321"');
-    expect(html).toContain('+ capa');
+    expect(html).toContain('<strong>Capa</strong><small>Capa Stellantis</small>');
     expect(html).not.toContain('Conteúdo privado Beta');
     expect(html).not.toContain('Texto global anterior não selecionado');
     expect(html).toContain('Copiar texto de card OPR anterior');

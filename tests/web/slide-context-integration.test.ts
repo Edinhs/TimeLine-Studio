@@ -13,6 +13,7 @@ vi.mock('react', async original => ({ ...await original<typeof import('react')>(
     return [slots[index], (next: any) => { slots[index] = typeof next === 'function' ? next(slots[index]) : next; }];
   },
   useRef: (initial: any) => hooks.slots[hooks.active].refs[hooks.ref++] ||= { current: initial },
+  useMemo: (calculate: () => unknown) => calculate(),
   useEffect: () => {}, useLayoutEffect: () => {},
 }));
 vi.mock('../../web/slide-context-popover', () => ({ SlideContextPopover: () => null }));

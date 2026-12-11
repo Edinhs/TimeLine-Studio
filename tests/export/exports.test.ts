@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
 import * as XLSX from 'xlsx';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createExportBytes, createOPRBytes, toLegacyPlan } from '../../lib/export';
+import { buildStudioDisplayList, createExportBytes, createOPRBytes, timelineDisplayList, toLegacyPlan } from '../../lib/export';
+import { lineGeometryFromEndpoints } from '../../shared/studio-line';
+import { buildStudioRows } from '../../shared/studio-rows';
 import type { Plan } from '../../shared/types';
 import { CLASSIFICATIONS, CLASSIFICATION_NAMES } from '../../shared/classification';
 
@@ -17,6 +19,52 @@ export const exportFixture: Plan = {
     oprCards: ['Development Schedule', 'Sourcing status', 'Mechanical Development', 'Software Development', 'Hardware Design', 'EHE Validation', 'Functional requirements'].map((title, i) => ({ id: 'card' + i, title, text: 'Open Points and Risks: revisão necessária.', status: 'green' })) }
 };
 describe('interoperabilidade PDP e OPR', () => {
+  it('exporta trimestres e mantém a primeira atividade na linha do grupo recolhido', () => {
+    const plan = structuredClone(exportFixture);
+    Object.assign(plan.document.meta, { axisMode: 'quarter', chartStart: '2027-01-01', chartEnd: '2027-12-31' });
+    plan.document.components[0].collapsed = true;
+    const [group, activity] = buildStudioRows(plan.document, 100, 40).rows;
+    expect(group.kind).toBe('component');
+    expect(activity).toMatchObject({ kind: 'activity', y: group.y, h: group.h });
+    if (group.kind !== 'component' || activity.kind !== 'activity') throw new Error('Linhas esperadas ausentes');
+    expect(group.labelY).toBe(group.y + group.h / 2);
+    const studio = buildStudioDisplayList(plan);
+    const compact = timelineDisplayList(toLegacyPlan(plan), true);
+    for (const display of [studio, compact]) {
+      expect(display.prims.filter(item => item.k === 'text' && /^Q[1-4]$/.test(item.s)).map(item => item.s)).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
+    }
+  });
+  it('estende o bloco do grupo e omite atividades ocultadas dos cronogramas', () => {
+    const plan = structuredClone(exportFixture);
+    const visible = plan.document.activities[0];
+    plan.document.activities.push(
+      { ...visible, id: 'second', name: 'Atividade B', lane: 1 },
+      { ...visible, id: 'hidden', name: 'Ocultada', lane: 2, hidden: true },
+    );
+    const [group, , last] = buildStudioRows(plan.document, 100, 40).rows;
+    expect(last).toMatchObject({ kind: 'activity', activity: { id: 'second' } });
+    expect(group.y + group.h).toBe(last.y + last.h);
+    expect(buildStudioRows(plan.document, 100, 40).rows).toHaveLength(3);
+    plan.document.components[0].hidden = true;
+    expect(buildStudioRows(plan.document, 100, 40).rows).toHaveLength(0);
+    expect(timelineDisplayList(toLegacyPlan(plan), true, 'c').prims.some(p => p.role === 'activity-bar')).toBe(false);
+  });
+  it('preserva a direção, o pontilhado e a ponta de seta das linhas do plano', async () => {
+    const plan = structuredClone(exportFixture);
+    plan.document.studio = {
+      shapes: [
+        { id: 'dotted', kind: 'line', lineStyle: 'dotted', stroke: '#AE37B5', ...lineGeometryFromEndpoints({ x: 300, y: 280 }, { x: 400, y: 205 }) },
+        { id: 'arrow', kind: 'arrow', stroke: '#37AE85', ...lineGeometryFromEndpoints({ x: 470, y: 200 }, { x: 470, y: 300 }) },
+      ],
+    };
+    const svg = new TextDecoder().decode(createExportBytes(plan, 'svg'));
+    expect(svg).toContain('x1="300.00" y1="280.00" x2="400.00" y2="205.00" stroke="#AE37B5"');
+    expect(svg).toContain('stroke-dasharray="2 4.8"');
+    expect(svg).toMatch(/<polygon points="470\.00,300\.00 [^"]+" fill="#37AE85"/);
+    const zip = await JSZip.loadAsync(createExportBytes(plan, 'pptx'));
+    const slide = await zip.file('ppt/slides/slide1.xml')!.async('string');
+    expect(slide).toMatch(/<a:xfrm flipV="1">(?:(?!<\/p:sp>).)*<a:prstDash val="sysDot"\/>/s);
+  });
   it.each(CLASSIFICATIONS)('preserva %s no JSON e identifica o nível correto na OPR', async classification => {
     const plan = { ...exportFixture, classification };
     const json = JSON.parse(new TextDecoder().decode(createExportBytes(plan, 'json')));
@@ -59,5 +107,28 @@ describe('interoperabilidade PDP e OPR', () => {
     plan.document.activities[0].markers[0].color = '\" onload=\"alert(1)';
     const svg = new TextDecoder().decode(createExportBytes(plan, 'svg'));
     expect(svg).not.toContain('onload='); expect(svg).not.toContain('alert(1)');
+  });
+  it('exporta com o layout visual principal do Timeline Studio (logo, responsável, update e legenda)', async () => {
+    const plan = structuredClone(exportFixture);
+    plan.document.meta.responsible = 'Ederson QA';
+    plan.document.meta.lastUpdate = '2026-12-09';
+    plan.document.activities[0].fillColor = '#2563EB';
+    plan.document.studio = {
+      shapes: [{ id: 'sh1', kind: 'roundRect', x: 320, y: 220, w: 90, h: 36, fill: '#EFF6FF', stroke: '#152D83', label: 'Gate Studio' }],
+      dependencies: [{ id: 'dep1', fromId: 'a', toId: 'sop', type: 'FS', color: '#0F766E' }],
+    };
+    const svg = new TextDecoder().decode(createExportBytes(plan, 'svg'));
+    expect(svg).toContain('Responsável: Ederson QA');
+    expect(svg).toContain('Update: 2026-12-09');
+    expect(svg).not.toContain('Marco / Atividade');
+    expect(svg).toContain('Gate Studio');
+    expect(svg).toContain('fill="#2563EB"');
+    expect(svg).toContain('<image');
+    const pdf = createExportBytes(plan, 'pdf');
+    expect(new TextDecoder().decode(pdf.slice(0, 8))).toContain('%PDF-1.');
+    const zip = await JSZip.loadAsync(createExportBytes(plan, 'pptx'));
+    const slide = await zip.file('ppt/slides/slide1.xml')!.async('string');
+    expect(slide).toContain('Gate Studio');
+    expect(slide).toContain('Responsável: Ederson QA');
   });
 });

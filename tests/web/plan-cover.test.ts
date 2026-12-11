@@ -13,7 +13,14 @@ const expectedVehicles = [
 ];
 describe('Imagem do plano na interface',()=>{
  it('leitor recebe prévia sem controles de upload ou alteração',()=>{const html=renderToStaticMarkup(createElement(PlanCoverEditor,{editable:false,value:{kind:'preset',presetId:'fiat-argo'},onChange:()=>{throw new Error('não alterar');}}));expect(html).toContain('/assets/vehicles/fiat-argo.png');expect(html).not.toContain('type="file"');expect(html).not.toContain('<button');});
- it('editor apresenta os onze veículos solicitados, seleção atual, upload e restauração',()=>{const html=renderToStaticMarkup(createElement(PlanCoverEditor,{editable:true,value:{kind:'preset',presetId:'jeep-renegade'},onChange:()=>{}}));expect(VEHICLE_PRESET_IDS).toEqual(expectedVehicles.map(([id])=>id));expect(VEHICLE_PRESETS.map(({id,label})=>[id,label])).toEqual(expectedVehicles);expect(html.match(/class="plan-cover-option"/g)).toHaveLength(11);for(const [id,label] of expectedVehicles){expect(html).toContain(label);expect(html).toContain(`/assets/vehicles/${id}.png`);}expect(html).toContain('aria-pressed="true"');expect(html).toContain('accept="image/png,image/jpeg"');expect(html).toContain('Restaurar imagem padrão');});
+ it('editor lista os onze veículos na seleção e mostra somente a imagem escolhida',()=>{
+  const html=renderToStaticMarkup(createElement(PlanCoverEditor,{editable:true,value:{kind:'preset',presetId:'jeep-renegade'},onChange:()=>{}}));
+  expect(VEHICLE_PRESET_IDS).toEqual(expectedVehicles.map(([id])=>id));
+  expect(VEHICLE_PRESETS.map(({id,label})=>[id,label])).toEqual(expectedVehicles);
+  for(const [id,label] of expectedVehicles){expect(html).toContain('value="'+id+'"');expect(html).toContain(label);}
+  expect(html.match(/<img /g)).toHaveLength(1);expect(html).toContain('/assets/vehicles/jeep-renegade.png');
+  expect(html).toContain('accept="image/png,image/jpeg"');expect(html).toContain('Restaurar imagem padrão');
+ });
  it('pacote contém PNG válido para cada veículo apresentado na galeria',async()=>{for(const [id] of expectedVehicles){const bytes=await readFile(new URL(`../../web/public/assets/vehicles/${id}.png`,import.meta.url));expect([...bytes.subarray(0,8)]).toEqual([137,80,78,71,13,10,26,10]);expect(bytes.toString('ascii',12,16)).toBe('IHDR');expect(bytes.readUInt32BE(16)).toBeGreaterThan(0);expect(bytes.readUInt32BE(20)).toBeGreaterThan(0);}});
  it('thumb adota imagem explícita e mantém hero para plano legado',()=>{expect(renderToStaticMarkup(createElement(VehicleThumb,{image:{kind:'preset',presetId:'fiat-toro'},small:true}))).toContain('/assets/vehicles/fiat-toro.png');expect(renderToStaticMarkup(createElement(VehicleThumb,{}))).toContain('/assets/hero.png');expect(planCoverSource({kind:'preset',presetId:'outro'} as any)).toBeUndefined();});
  it('verifica assinatura raster antes de decodificar no navegador',()=>{expect(uploadedImageKind(new Uint8Array([137,80,78,71,13,10,26,10]))).toBe('png');expect(uploadedImageKind(new Uint8Array([255,216,255,0]))).toBe('jpeg');expect(uploadedImageKind(new TextEncoder().encode('<svg/>'))).toBeUndefined();});

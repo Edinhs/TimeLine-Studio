@@ -70,7 +70,7 @@ describe('explicit presentation language and legacy compatibility', () => {
   it('keeps omitted locale output, document, business values and JSON unchanged', () => {
     const plan = fixture(), snapshot = structuredClone(plan);
     expect(presentationPages(plan, sources())[0].title).toContain('Project Management');
-    expect(element(defaultSlideScene(plan, 'cover'), 'cover-title').text).toContain('Project status');
+    expect(element(defaultSlideScene(plan, 'cover'), 'cover-title').text).toBe(plan.name);
     expect(new TextDecoder().decode(createExportBytes(plan, 'json', 'it'))).toBe(new TextDecoder().decode(createExportBytes(plan, 'json')));
     for (const locale of ['pt-BR','en','it'] as const) {
       presentationPages(plan, sources(locale)); defaultSlideScene(plan, 'overview', sources(locale)); timelineSVG(plan, true, 'c', locale);
